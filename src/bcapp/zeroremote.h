@@ -56,7 +56,10 @@ public:
 
   //static constexpr const uint8_t espNowTargetAddr[] = {0xB0, 0xCB, 0xD8, 0xC6, 0x52, 0x04}; // ESP32S
 
-  static constexpr const uint8_t espNowTargetAddr[] = {0x20, 0x50, 0x0d, 0x33, 0xf3, 0x10}; // ESP32S HW394
+  //static constexpr const uint8_t espNowTargetAddr[] = {0x20, 0x50, 0x0d, 0x33, 0xf3, 0x10}; // ESP32S HW394 broken
+
+  static constexpr const uint8_t espNowTargetAddr[] = {0x4C, 0xC3, 0x82, 0xF2, 0xBC, 0x3C}; // ESP32S HW394 broken
+
 
   static constexpr bool needI2C = false;
   static constexpr bool isEspNowReceiver = false;
