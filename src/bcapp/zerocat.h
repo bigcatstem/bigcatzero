@@ -17,6 +17,8 @@
 #include "remotewalker.h"
 #include "follower.h"
 
+#include <Adafruit_NeoPixel.h>
+
 namespace bcstem {
 
 struct CFG {
@@ -77,9 +79,10 @@ class ZeroCat {
     static const uint8_t MotorR2 = BR2;
     static const uint8_t ECHO = 15; // BLUE       //       YELLOW     15->4->15
     static const uint8_t TRIG = 19; // WHITE //23;      //       YELLOW
-    static const uint8_t SERVO = 23; // YELLOW //21;     // GREY
+    static const uint8_t SERVO = 15; //23; // YELLOW //21;     // GREY
     static const uint8_t SDA   = MCU::SDA; // 21;  // GREY 
     static const uint8_t SLC   = MCU::SLC; // 22;  // PURPLE
+    static const uint8_t RGB_CATMODE = 23;
 
     // MAC Address: b0:cb:d8:c6:52:04
   };
@@ -119,10 +122,10 @@ class ZeroCat {
     static const uint8_t MotorR2 = BR2;
     static const uint8_t ECHO = 15; //
     static const uint8_t TRIG = 19; //
-    static const uint8_t SERVO = 23; //
+    static const uint8_t SERVO = 15; // 23; //
     static const uint8_t SDA   = MCU::SDA; // 21;  // GREY 
     static const uint8_t SLC   = MCU::SLC; // 22;  // PURPLE
-
+    static const uint8_t RGB_CATMODE = 23;
     // MAC Address: b0:cb:d8:c6:52:04
     //{0x20, 0x50, 0x0d, 0x33, 0xf3, 0x10}
   };
@@ -155,6 +158,7 @@ public:
     _randomWalker(_sonar, _motors, _servo),
     _remoteWalker(_sonar, _motors, _servo),
     _follower(_sonar, _motors, _servo),
+    _rgbCatMode{1, PinMap::RGB_CATMODE, NEO_GRB + NEO_KHZ800},
     _catMode(REMOTE_WALKER)
   {
   }
@@ -172,6 +176,11 @@ public:
     _remoteWalker.setup();
     _follower.setup();
 
+    _rgbCatMode.begin();
+    _rgbCatMode.setBrightness(5);
+    _rgbCatMode.setPixelColor(0, 255, 0, 0); // Red
+    _rgbCatMode.show();
+
     testServo(_servo);
     //g_timerServo.start();
   }
@@ -182,12 +191,18 @@ public:
     switch(_catMode) {
       case REMOTE_WALKER:
         _remoteWalker.loop();
+        _rgbCatMode.setPixelColor(0, 255, 255, 0);
+        _rgbCatMode.show();
         break;
       case FOLLOWER:
         _follower.loop();
+        _rgbCatMode.setPixelColor(0, 0, 255, 0);
+        _rgbCatMode.show();
         break;
       case RANDOM_WALKER:
         _randomWalker.loop();
+        _rgbCatMode.setPixelColor(0, 0, 0, 255);
+        _rgbCatMode.show();
         break;
     }
 
@@ -237,6 +252,7 @@ private:
   RemoteWalker<CFG, Sonar,MotorSet> _remoteWalker;
   Follower<CFG, Sonar,MotorSet> _follower;
   CatMode _catMode; 
+  Adafruit_NeoPixel _rgbCatMode;
 
 };
 
