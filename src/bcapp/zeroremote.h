@@ -53,13 +53,10 @@ public:
   ZeroRemote() : _button(PinMap::SW) {}
 
   static constexpr const uint8_t espNowAddr[] = {0x70, 0xAF, 0x09, 0x0D, 0x35, 0x14};  // ESP32C3 super mini
-
   //static constexpr const uint8_t espNowTargetAddr[] = {0xB0, 0xCB, 0xD8, 0xC6, 0x52, 0x04}; // ESP32S
-
   //static constexpr const uint8_t espNowTargetAddr[] = {0x20, 0x50, 0x0d, 0x33, 0xf3, 0x10}; // ESP32S HW394 broken
-
-  static constexpr const uint8_t espNowTargetAddr[] = {0x4C, 0xC3, 0x82, 0xF2, 0xBC, 0x3C}; // ESP32S HW394 broken
-
+  //static constexpr const uint8_t espNowTargetAddr[] = {0x4C, 0xC3, 0x82, 0xF2, 0xBC, 0x3C}; // ESP32S HW394 broken
+  static constexpr const uint8_t espNowTargetAddr[] = {0x20, 0x50, 0x0d, 0x33, 0xaf, 0xc0}; // ESP32S HW394 
 
   static constexpr bool needI2C = false;
   static constexpr bool isEspNowReceiver = false;
@@ -95,7 +92,8 @@ public:
     sendCenter();
   }
 
-  void setup() {
+  bool setup() {
+    bool rc = true;
     Serial.println("ZeroRemote::setup()");
 
     constexpr uint32_t f = 5000;
@@ -103,7 +101,7 @@ public:
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
     constexpr uint8_t pins[] = {PinMap::LED_R, PinMap::LED_G, PinMap::LED_B};
     for (auto pin: pins) {
-      ledcAttach(pin, f, res);
+      rc &= ledcAttach(pin, f, res);
     }
 #else
     analogWriteFrequency(f);
@@ -115,6 +113,7 @@ public:
     analogWrite(PinMap::LED_B, 127);
 
     setCenter();
+    return rc;
   }
 
   void sendCenter() {

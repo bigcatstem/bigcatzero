@@ -32,7 +32,7 @@ struct CFG {
 
   struct Motor {
     static constexpr int LOGICAL_MAX = 255;
-    static constexpr int SCALED_LB   = 150; // Min value for the motor to move 
+    static constexpr int SCALED_LB   = 40; //150; // Min value for the motor to move 
     static constexpr int SCALED_UB   = 255;
     static constexpr uint32_t PWM_FREQUENCY = 20000;
     static constexpr uint8_t PWM_RESOLUTION = 8;
@@ -108,25 +108,20 @@ class ZeroCat {
     D23 YELLOW    SERVO
   */
 
-    static const uint8_t FL2 = 25;//26; //2;
-    static const uint8_t FL1 = 33;//25; //4;
-    static const uint8_t MotorL1 = FL1;
-    static const uint8_t MotorL2 = FL2;
-    //static const int BL1 = 22;       // L-IN3 PURPLE
-    //static const int BL2 = 21;       // L-IN4 GREY
-    //static const int FR1 = 18;       // R-IN2 BLACK
-    //static const int FR2 = 19;       // R-IN1 WHITE
-    static const uint8_t BR1 = 27; //14; //16;
-    static const uint8_t BR2 = 26; //27; //17;
-    static const uint8_t MotorR1 = BR1;
-    static const uint8_t MotorR2 = BR2;
+    static const uint8_t MotorL1   = 32;
+    static const uint8_t MotorL2   = 33;
+    static const uint8_t MotorLPWM = 25;
+    static const uint8_t MotorR1   = 12;
+    static const uint8_t MotorR2   = 14;
+    static const uint8_t MotorRPWM = 27;
     static const uint8_t ECHO = 15; //
     static const uint8_t TRIG = 19; //
     static const uint8_t SERVO = 15; // 23; //
     static const uint8_t SDA   = MCU::SDA; // 21;  // GREY 
     static const uint8_t SLC   = MCU::SLC; // 22;  // PURPLE
     static const uint8_t RGB_CATMODE = 23;
-    // MAC Address: b0:cb:d8:c6:52:04
+    // MAC Address: 20:50:0d:33:af:c0
+    // MAC Address: b0:cb:d8:c6:52:04 broken
     //{0x20, 0x50, 0x0d, 0x33, 0xf3, 0x10}
   };
 
@@ -146,13 +141,26 @@ public:
   //using Sonar = Sonar6180;
   using Sonar = Sonar53L0<CFG>;
  
-  using MotorSet = MotorSetT<
+  /*
+  using MotorSet = MotorSet8833T<
+    CFG,
     PinMap::MotorL1, 
     PinMap::MotorL2,
     PinMap::MotorR1, 
-    PinMap::MotorR2,
-    CFG
+    PinMap::MotorR2
   >;
+  */
+
+  using MotorSet = MotorSet6612T<
+    CFG,
+    PinMap::MotorL1,
+    PinMap::MotorL2,
+    PinMap::MotorLPWM,
+    PinMap::MotorR1, 
+    PinMap::MotorR2,
+    PinMap::MotorRPWM
+  >;
+
 
   ZeroCat() : 
     _randomWalker(_sonar, _motors, _servo),
@@ -163,18 +171,19 @@ public:
   {
   }
 
-  void setup() {
+  bool setup() {
+    bool rc = true;
 
-    Serial.println("ZeroCat::setup()");
+    Serial.println("ZeroCat::setup");
 
     // Sensors
     _servo.attach(PinMap::SERVO);
     _servo.write(90);
-    _motors.setup();
-    _sonar.setup(CFG::Sonar::Sensitivity, CFG::Sonar::mmLimit);
-    _randomWalker.setup();
-    _remoteWalker.setup();
-    _follower.setup();
+    rc &= _motors.setup();
+    rc &= _sonar.setup(CFG::Sonar::Sensitivity, CFG::Sonar::mmLimit);
+    rc &= _randomWalker.setup();
+    rc &= _remoteWalker.setup();
+    rc &= _follower.setup();
 
     _rgbCatMode.begin();
     _rgbCatMode.setBrightness(5);
@@ -183,6 +192,7 @@ public:
 
     testServo(_servo);
     //g_timerServo.start();
+    return rc;
   }
 
   void loop() {

@@ -57,7 +57,10 @@ void onEspNowSent(const uint8_t * macAddr_, esp_now_send_status_t status) {
 
 };
 
-void setup() {
+bool setup() {
+
+  bool rc = true;
+
   Serial.begin(MCU::bandRate);
   if constexpr (MCU::needDelayForSerialSetup) {
     delay(300);
@@ -67,7 +70,7 @@ void setup() {
 
   // ESPNOW
   if constexpr (CAT::isEspNowReceiver || CAT::isEspNowSender) {
-    bcstem::setupEspNow();
+    rc &= bcstem::setupEspNow();
 
     if constexpr (CAT::isEspNowReceiver)
     {
@@ -92,20 +95,21 @@ void setup() {
     if (Wire.begin(PinMap::SDA, PinMap::SLC)) {
       Serial.println("I2C initialized");
     } else {
+      rc = false;
       bcstem::GlobalObject::failSetup();
       Serial.println("I2C initialization failed");
     }
   }
 
   // cat specific setup
-  bcstem::g_cat.setup();
+  rc &= bcstem::g_cat.setup();
 
   // End setup
   Serial.println(bcstem::GlobalObject::get().errorLog);
 
   //bcstem::scanI2C();
 
-
+  return rc;
 }
 
 void loop() {

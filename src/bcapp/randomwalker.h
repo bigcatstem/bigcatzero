@@ -32,7 +32,7 @@ public:
     _servo(servo_)
   {}
 
-  void setup() {
+  bool setup() {
     Serial.println("Walker::setup");
     minSteps[ACTION_FORWARD] = 3000;
     minSteps[ACTION_RIGHT] = 200;
@@ -40,6 +40,7 @@ public:
     minSteps[ACTION_BACK] = 200;
     //minSteps[ACTION_BACK_SMALL] = 100;
     minSteps[ACTION_STOP] = 500;
+    return true;
   }
 
   void nextRandomAction() {

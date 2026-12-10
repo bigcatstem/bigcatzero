@@ -84,8 +84,9 @@ public:
 
   }
 
-  void setup() {
+  bool setup() {
     Serial.println("RemoteWalker::setup");
+    return true;
   }
 
   bool checkBlockedAndBackward() {

@@ -12,6 +12,10 @@
 
 namespace bcstem {
 
+// define ////////////////////////////////////////////////////////
+using PIN = uint8_t;
+
+
 // Data ////////////////////////////////////////////////////////
 
 struct XY16 {
@@ -135,6 +139,25 @@ inline void testServo(Servo& servo_) {
   servo_.write(90);
 }
 
+// PWM ///////////////////////////////////////////////////////
+
+template <typename PINS>
+inline bool setupPWM(PINS pins_, int freq_, int resolution_) {
+  bool success = true;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    //constexpr int pins[] = {FL1, FL2, FR1, FR2};
+    for (auto pin: pins_) {
+      success &= ledcAttach(pin, freq_, resolution_);
+    }
+    Serial.print("setupPWM for >=3");
+#else
+    analogWriteFrequency(freq_);
+    analogWriteResolution(resolution_);
+    Serial.println("setupPWM for  <3");
+#endif
+  return success;
+
+}
 
 // ESPNOW ///////////////////////////////////////////////////////
 
@@ -215,13 +238,14 @@ inline bool setupEspNowReceiver(void(*onEspNowReceived_)(const uint8_t *, const 
 // I2C ///////////////////////////////////////////////////////
 
 inline bool testI2CAddress(byte i2cAddr_) {
+    Serial.print("testI2CAddress address:");
+    Serial.printf("0x%02x\n", i2cAddr_);
     Wire.beginTransmission(i2cAddr_);
     byte error = Wire.endTransmission();
     if (error==0) {
+      Serial.println("I2C device found");
       return true;
     }
-    Serial.print("testI2CAddress address:");
-    Serial.printf("0x%02x error:", i2cAddr_);
     Serial.println(error);
     GlobalObject::get().errorLog += "testI2CAddress\n";
 

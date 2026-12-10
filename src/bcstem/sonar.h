@@ -69,23 +69,28 @@ template <typename CFG>
 class Sonar53L0 : public SonarBase {
 
 public: 
-  void setup(int sensitivity_, int mmLimit_) {
-    SonarBase::setup(sensitivity_, mmLimit_);
+  bool setup(int sensitivity_, int mmLimit_) {
+    Serial.println("Sonar53L0::setup");
+    bool rc = true;
+    rc &= SonarBase::setup(sensitivity_, mmLimit_);
     //Wire.begin(SDA, SLC);
 
     if constexpr (CFG::Sonar::enable) {
 
       if(!bcstem::testI2CAddress(0x29)) {
+        rc = false;
         Serial.println("Sonar53L0::setup testI2CAddress failed");
         GlobalObject::failSetup();
       }
 
       if (!_53L0.init()) {
+        rc = false;
         Serial.println("Sonar53L0::setup init failed");
         GlobalObject::failSetup();
       }
     }
     Serial.println("Sonar53L0::setup done");
+    return rc;
   }  
 
   // return TIMEOUT if timeout
@@ -154,15 +159,20 @@ class SonarT : public SonarBase {
 
 public:
 
-  void setup(int sensitivity_, int mmLimit_) {
-    SonarBase::setup(sensitivity_, mmLimit_);
-    Serial.println("SonarT::setup");
+  bool setup(int sensitivity_, int mmLimit_) {
+    Serial.println("SonarT::setup ");
+    Serial.print("ECHO:");
+    Serial.print(ECHO);
+    Serial.print(" TRIG:");
+    Serial.println(TRIG);
+    bool rc = SonarBase::setup(sensitivity_, mmLimit_);
 
     pinMode(ECHO, INPUT);
     pinMode(TRIG, OUTPUT);
 
     // initalize TRIG pin
     digitalWrite(TRIG, LOW);
+    return rc;
   }
 
   // return TIMEOUT if timeout

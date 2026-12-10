@@ -15,15 +15,16 @@ public:
     _servo(servo_)
   {}
 
-  void setup() {
+  bool setup() {
     Serial.println("Follower::setup");
+    return true;
   }
 
   void loop() {
 
     auto sonarResult = _sonar.check(150, 250, 600);
 
-    int speed = 128;
+    int speed = 64;
 
     if (sonarResult != _lastSonarResult) {
       if (sonarResult == SonarBase::Result::TOO_CLOSE) {
