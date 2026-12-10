@@ -4,10 +4,12 @@
 
 namespace bcstem {
 
-template<typename CFG, PIN L1, PIN L2, PIN LPWM, PIN R1, PIN R2, PIN RPWM>
-class MotorSet6612T {
-using MCFG = typename CFG::Motor;
+template<typename CFG>
+class MotorSetBase {
 
+protected:
+
+using MCFG = typename CFG::Motor;
 using ScaledSpeedMapper = ScaledSpeedMapperT<MCFG::LOGICAL_MAX, MCFG::SCALED_LB, MCFG::SCALED_UB>;
 
 enum Dir : int8_t {
@@ -15,7 +17,35 @@ enum Dir : int8_t {
   BACK = -1,
   STOP = 0
 };
+
+  public:
+  MotorSetBase() : _defaultSpeed(ScaledSpeedMapper::mid()) {}
+
+  void setSpeed(Speed speed_) {
+    _defaultSpeed = ScaledSpeedMapper::map(speed_);
+  }
+
+  Speed leftSpeed() { return _leftSpeed; }
+  Speed rightSpeed() { return _rightSpeed; }
+
+  protected:
+  Speed _defaultSpeed;
+  Speed _leftSpeed;
+  Speed _rightSpeed;
+
+};
+
+template<typename CFG, PIN L1, PIN L2, PIN LPWM, PIN R1, PIN R2, PIN RPWM>
+class MotorSet6612T : public MotorSetBase<CFG> {
+using MCFG = typename CFG::Motor;
+using MotorSetBase<CFG>::_defaultSpeed;
+using MotorSetBase<CFG>::_leftSpeed;
+using MotorSetBase<CFG>::_rightSpeed;
+using ScaledSpeedMapper = typename MotorSetBase<CFG>::ScaledSpeedMapper;
+
 public:
+  using MotorSetBase<CFG>::setSpeed;
+
   bool setup() {
 
     bool rc = true;
@@ -54,12 +84,42 @@ public:
   }
 
   void stop() {
-    moveAnalogSingle(L1, L2, LPWM, 0);
-    moveAnalogSingle(R1, R2, RPWM, 0);
+    moveAnalogLeft(0);
+    moveAnalogRight(0);
   }
 
-  void setSpeed(Speed speed_) {
-    _defaultSpeed = ScaledSpeedMapper::map(speed_);
+  // l/r: -255 to 255
+  // Smoothing: if the change is too big, then slow down the change
+  void moveAnalog(Speed lSpeed_, Speed rSpeed_) {
+
+    Speed dl = abs(lSpeed_-_leftSpeed);
+    Speed dr = abs(rSpeed_-_rightSpeed);
+    if (dl>255 || dr>255) {
+      stop();
+      Serial.print("MotorSet6612T::moveAnalog protection: ");
+      Serial.print(lSpeed_);
+      Serial.print(",");
+      Serial.println(rSpeed_);
+      return;
+    }
+    moveAnalogLeft(lSpeed_);
+    moveAnalogRight(rSpeed_);
+  }
+
+  void forward()     { moveAnalog(_defaultSpeed,    _defaultSpeed); }
+  void backward()    { moveAnalog(_defaultSpeed*-1, _defaultSpeed*-1); }
+  void rotateLeft()  { moveAnalog(_defaultSpeed*-1, _defaultSpeed); }
+  void rotateRight() { moveAnalog(_defaultSpeed,    _defaultSpeed*-1); }
+
+protected:
+  void moveAnalogLeft(Speed speed_) {
+    moveAnalogSingle(L1, L2, LPWM, speed_);
+    _leftSpeed = speed_;
+  }
+
+  void moveAnalogRight(Speed speed_) {
+    moveAnalogSingle(R1, R2, RPWM, speed_);
+    _rightSpeed = speed_;
   }
 
   // level: -255 to 255
@@ -93,40 +153,16 @@ public:
     }
   }
 
-  // l/r: -255 to 255
-  void moveAnalog(Speed lSpeed_, Speed rSpeed_) {
-    moveAnalogSingle(L1, L2, LPWM, lSpeed_);
-    moveAnalogSingle(R1, R2, RPWM, rSpeed_);
-  }
-
-  void forward() {
-    moveAnalog(_defaultSpeed, _defaultSpeed);
-  }
-
-  void backward() {
-    moveAnalog(_defaultSpeed*-1, _defaultSpeed*-1);
-  }
-
-  void rotateLeft() {
-    moveAnalog(_defaultSpeed*-1, _defaultSpeed);
-  }
-
-  void rotateRight() {
-    moveAnalog(_defaultSpeed, _defaultSpeed*-1);
-  }
   
-private:
-  Speed _defaultSpeed;
-
 };
 
 
 template<typename CFG, int FL1, int FL2, int FR1, int FR2>
-class MotorSet8833T {
+class MotorSet8833T : public MotorSetBase<CFG> {
 
 using MCFG = typename CFG::Motor;
-
-using ScaledSpeedMapper = ScaledSpeedMapperT<MCFG::LOGICAL_MAX, MCFG::SCALED_LB, MCFG::SCALED_UB>;
+using MotorSetBase<CFG>::_defaultSpeed;
+using ScaledSpeedMapper = typename MotorSetBase<CFG>::ScaledSpeedMapper;
 
 enum Dir : int8_t {
   FRONT = 1,
@@ -135,6 +171,7 @@ enum Dir : int8_t {
 };
 
 public:
+  using MotorSetBase<CFG>::setSpeed;
 
   bool setup() {
     bool rc = true;
@@ -153,9 +190,18 @@ public:
     moveSingle(FR1, FR2, STOP);
   }
 
-  void setSpeed(Speed speed_) {
-    _defaultSpeed = ScaledSpeedMapper::map(speed_);
+  // l/r: -255 to 255
+  void moveAnalog(int l_, int r_) {
+    moveAnalogSingle(FL1, FL2, l_);
+    moveAnalogSingle(FR1, FR2, r_);
   }
+  
+  void forward() { move(FRONT, FRONT); }
+  void backward() { move(BACK, BACK); }
+  void rotateLeft() { move(BACK, FRONT); }
+  void rotateRight() { move(FRONT, BACK); }
+
+protected:
 
   // level: -255 to 255
   // Out be too small
@@ -184,12 +230,6 @@ public:
 
   }
 
-  // l/r: -255 to 255
-  void moveAnalog(int l_, int r_) {
-    moveAnalogSingle(FL1, FL2, l_);
-    moveAnalogSingle(FR1, FR2, r_);
-  }
-  
   void moveSingle(int pin1_, int pin2_, Dir dir_) {
     if (dir_ == FRONT) {
       moveAnalogSingle(pin1_, pin2_, _defaultSpeed);
@@ -218,25 +258,6 @@ public:
     moveSingle(FL1, FL2, l_);
     moveSingle(FR1, FR2, r_);
   }
-
-  void forward() {
-    move(FRONT, FRONT);
-  }
-
-  void backward() {
-    move(BACK, BACK);
-  }
-
-  void rotateLeft() {
-    move(BACK, FRONT);
-  }
-
-  void rotateRight() {
-    move(FRONT, BACK);
-  }
-
-private:
-  Speed _defaultSpeed;
 
 };
 

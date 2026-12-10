@@ -15,6 +15,42 @@ public:
     _servo(servo_)
   {}
 
+  void move() {
+
+    if (_targetLeftSpeed==0 && _targetRightSpeed==0) { 
+      _motors.moveAnalog(0, 0);
+      return;
+    }
+
+    Speed dl = abs(_targetLeftSpeed-_motors.leftSpeed());
+    Speed dr = abs(_targetRightSpeed-_motors.rightSpeed());
+
+    Speed l = _targetLeftSpeed;
+    if (dl>50) {
+      Serial.print("RemoteWalker::move right smoothing: ");
+      Serial.print(_targetLeftSpeed);
+      Serial.print("->");
+      Serial.println((_targetLeftSpeed+_motors.leftSpeed()) / 2);
+      l = (_targetLeftSpeed+_motors.leftSpeed()) / 2;
+    }
+    Speed r = _targetRightSpeed;
+    if (dr>50) {
+      Serial.print("RemoteWalker::move left smoothing: ");
+      Serial.print(_targetRightSpeed);
+      Serial.print("->");
+      Serial.println((_targetRightSpeed+_motors.rightSpeed()) / 2);
+      r = (_targetRightSpeed+_motors.rightSpeed()) / 2;
+    }
+
+    _motors.moveAnalog(l, r);
+  }
+
+  void move(Speed lSpeed_, Speed rSpeed_) {
+    _targetLeftSpeed = lSpeed_;
+    _targetRightSpeed = rSpeed_;
+    move();
+  }
+
   // -2048->2048
   void onControl(int16_t x_, int16_t y_) {
 
@@ -24,7 +60,7 @@ public:
     Serial.println(y_);
 
     if (x_==0 && y_==0) {
-      _motors.moveAnalog(0, 0);
+      move(0, 0);
       return;
     }
 
@@ -60,6 +96,8 @@ public:
     }
     
     int32_t r = sqrt (fx*fx + fy*fy);
+    r = r - min(fx,fy) / 2;
+
     int16_t o = r * cos(2*(ft-3.14/2));
 
     /*
@@ -71,13 +109,13 @@ public:
     */
 
     if (q==1) {
-      _motors.moveAnalog(r, o);
+      move(r, o);
     } else if (q==2) {
-      _motors.moveAnalog(o, r);
+      move(o, r);
     } else if (q==3) {
-      _motors.moveAnalog(r*-1, o*-1);
+      move(r*-1, o*-1);
     } else if (q==4) {
-      _motors.moveAnalog(o*-1, r*-1);
+      move(o*-1, r*-1);
     }
 
     checkBlockedAndBackward();
@@ -111,6 +149,12 @@ public:
 
   void loop() {
     checkBlockedAndBackward();
+
+
+    if (_targetLeftSpeed!=_motors.leftSpeed() || _targetRightSpeed!=_motors.rightSpeed()) {
+      Serial.println("RemoteWalker::loop smoothing: ");
+      move();
+    }
   }
 
 private:
@@ -118,6 +162,9 @@ private:
   SONAR& _sonar;
   MOTORSET& _motors;
   Servo& _servo;
+
+  Speed _targetLeftSpeed = 0; // actual speed is _motors.leftSpeed() / righSpeed()
+  Speed _targetRightSpeed = 0;
 
   bool _wasBlocked = false;
 

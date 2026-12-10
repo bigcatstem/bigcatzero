@@ -33,8 +33,8 @@ class ZeroRemote {
 
   struct PinMap4ESP32C3 {
     using MCU = ESP32C3;
-    static const uint8_t VRX = 4; //
-    static const uint8_t VRY = 3; //
+    static const uint8_t VRX = 3; //
+    static const uint8_t VRY = 4; //
     static const uint8_t SW  = 2; //
     static const uint8_t SDA = MCU::SDA; // -1
     static const uint8_t SLC = MCU::SLC; // -1
