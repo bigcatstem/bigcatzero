@@ -32,6 +32,8 @@ enum Dir : int8_t {
   Speed _defaultSpeed;
   Speed _leftSpeed;
   Speed _rightSpeed;
+  Speed _targetLeftSpeed;
+  Speed _targetRightSpeed;
 
 };
 
@@ -41,6 +43,8 @@ using MCFG = typename CFG::Motor;
 using MotorSetBase<CFG>::_defaultSpeed;
 using MotorSetBase<CFG>::_leftSpeed;
 using MotorSetBase<CFG>::_rightSpeed;
+using MotorSetBase<CFG>::_targetLeftSpeed;
+using MotorSetBase<CFG>::_targetRightSpeed;
 using ScaledSpeedMapper = typename MotorSetBase<CFG>::ScaledSpeedMapper;
 
 public:
@@ -83,27 +87,52 @@ public:
     return rc;
   }
 
+  void loop() {
+    if (_targetLeftSpeed==_leftSpeed && _targetRightSpeed==_rightSpeed) {
+      return;
+    }
+
+    moveAnalogSmooth();
+  }
+
+
   void stop() {
     moveAnalogLeft(0);
     moveAnalogRight(0);
   }
 
+  void moveAnalog(Speed lSpeed_, Speed rSpeed_) {
+    _targetLeftSpeed = lSpeed_;
+    _targetRightSpeed = rSpeed_;
+    moveAnalogSmooth();
+  }
+
   // l/r: -255 to 255
   // Smoothing: if the change is too big, then slow down the change
-  void moveAnalog(Speed lSpeed_, Speed rSpeed_) {
+  void moveAnalogSmooth() {
 
-    Speed dl = abs(lSpeed_-_leftSpeed);
-    Speed dr = abs(rSpeed_-_rightSpeed);
+    Speed dl = abs(_targetLeftSpeed-_leftSpeed);
+    Speed dr = abs(_targetRightSpeed-_rightSpeed);
     if (dl>255 || dr>255) {
       stop();
       Serial.print("MotorSet6612T::moveAnalog protection: ");
-      Serial.print(lSpeed_);
+      Serial.print(_targetLeftSpeed);
       Serial.print(",");
-      Serial.println(rSpeed_);
+      Serial.println(_targetRightSpeed);
       return;
     }
-    moveAnalogLeft(lSpeed_);
-    moveAnalogRight(rSpeed_);
+
+    Speed l = _targetLeftSpeed;
+    Speed r = _targetRightSpeed;
+    if (dl > MCFG::SMOOTHING_THRESHOLD) {
+      l = (_targetLeftSpeed+_leftSpeed) / 2;
+    }
+    if (dr > MCFG::SMOOTHING_THRESHOLD) { 
+      r = (_targetRightSpeed+_rightSpeed) / 2;
+    }
+
+    moveAnalogLeft(l);
+    moveAnalogRight(r);
   }
 
   void forward()     { moveAnalog(_defaultSpeed,    _defaultSpeed); }
@@ -146,8 +175,8 @@ protected:
       analogWrite(pwm_, scaled * -1);
       Serial.println(" Backward");
     } else {
-      digitalWrite(in1_, LOW);
-      digitalWrite(in2_, LOW);
+      digitalWrite(in1_, HIGH);
+      digitalWrite(in2_, HIGH);
       analogWrite(pwm_, 0);
       Serial.println(" Stop");
     }
@@ -183,6 +212,9 @@ public:
     _defaultSpeed = 255;//ScaledSpeedMapper::mid();
     stop();
     return rc;
+  }
+
+  void loop() {
   }
 
   void stop() {

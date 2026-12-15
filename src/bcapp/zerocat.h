@@ -36,6 +36,7 @@ struct CFG {
     static constexpr int SCALED_UB   = 255;
     static constexpr uint32_t PWM_FREQUENCY = 20000;
     static constexpr uint8_t PWM_RESOLUTION = 8;
+    static constexpr Speed SMOOTHING_THRESHOLD = 10;
   };
 
 };
@@ -198,6 +199,8 @@ public:
   void loop() {
     //Serial.println("zerocat::loop");
 
+    _motors.loop();
+
     switch(_catMode) {
       case REMOTE_WALKER:
         _remoteWalker.loop();
@@ -215,6 +218,7 @@ public:
         _rgbCatMode.show();
         break;
     }
+
 
     //Serial.println("zerocat::loop end");
   }

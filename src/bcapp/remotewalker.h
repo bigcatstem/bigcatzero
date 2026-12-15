@@ -15,40 +15,8 @@ public:
     _servo(servo_)
   {}
 
-  void move() {
-
-    if (_targetLeftSpeed==0 && _targetRightSpeed==0) { 
-      _motors.moveAnalog(0, 0);
-      return;
-    }
-
-    Speed dl = abs(_targetLeftSpeed-_motors.leftSpeed());
-    Speed dr = abs(_targetRightSpeed-_motors.rightSpeed());
-
-    Speed l = _targetLeftSpeed;
-    if (dl>50) {
-      Serial.print("RemoteWalker::move right smoothing: ");
-      Serial.print(_targetLeftSpeed);
-      Serial.print("->");
-      Serial.println((_targetLeftSpeed+_motors.leftSpeed()) / 2);
-      l = (_targetLeftSpeed+_motors.leftSpeed()) / 2;
-    }
-    Speed r = _targetRightSpeed;
-    if (dr>50) {
-      Serial.print("RemoteWalker::move left smoothing: ");
-      Serial.print(_targetRightSpeed);
-      Serial.print("->");
-      Serial.println((_targetRightSpeed+_motors.rightSpeed()) / 2);
-      r = (_targetRightSpeed+_motors.rightSpeed()) / 2;
-    }
-
-    _motors.moveAnalog(l, r);
-  }
-
   void move(Speed lSpeed_, Speed rSpeed_) {
-    _targetLeftSpeed = lSpeed_;
-    _targetRightSpeed = rSpeed_;
-    move();
+    _motors.moveAnalog(lSpeed_, rSpeed_);
   }
 
   // -2048->2048
@@ -96,7 +64,8 @@ public:
     }
     
     int32_t r = sqrt (fx*fx + fy*fy);
-    r = r - min(fx,fy) / 2;
+
+    r = r * _speed / 8;
 
     int16_t o = r * cos(2*(ft-3.14/2));
 
@@ -149,12 +118,6 @@ public:
 
   void loop() {
     checkBlockedAndBackward();
-
-
-    if (_targetLeftSpeed!=_motors.leftSpeed() || _targetRightSpeed!=_motors.rightSpeed()) {
-      Serial.println("RemoteWalker::loop smoothing: ");
-      move();
-    }
   }
 
 private:
@@ -163,8 +126,7 @@ private:
   MOTORSET& _motors;
   Servo& _servo;
 
-  Speed _targetLeftSpeed = 0; // actual speed is _motors.leftSpeed() / righSpeed()
-  Speed _targetRightSpeed = 0;
+  Speed _speed = 4;
 
   bool _wasBlocked = false;
 

@@ -18,6 +18,28 @@
 
 namespace bcstem {
 
+struct CFG {
+
+  /*
+  struct Sonar {
+    static constexpr bool enable = true;
+    static constexpr int Sensitivity = 1;
+    static constexpr int mmLimit = 200;
+    //static const int mmFree = 300;
+  };
+
+  struct Motor {
+    static constexpr int LOGICAL_MAX = 255;
+    static constexpr int SCALED_LB   = 40; //150; // Min value for the motor to move 
+    static constexpr int SCALED_UB   = 255;
+    static constexpr uint32_t PWM_FREQUENCY = 20000;
+    static constexpr uint8_t PWM_RESOLUTION = 8;
+    static constexpr Speed SMOOTHING_THRESHOLD = 10;
+  };
+  */
+
+};
+
 class ZeroRemote {
 
   struct PinMap4ESP32S3 {
