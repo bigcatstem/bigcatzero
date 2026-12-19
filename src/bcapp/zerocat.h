@@ -17,11 +17,11 @@
 #include "remotewalker.h"
 #include "follower.h"
 
-#include <Adafruit_NeoPixel.h>
+//#include <Adafruit_NeoPixel.h>
 
 namespace bcstem {
 
-struct CFG {
+struct CFG : public CommonCFG {
 
   struct Sonar {
     static constexpr bool enable = true;
@@ -167,7 +167,7 @@ public:
     _randomWalker(_sonar, _motors, _servo),
     _remoteWalker(_sonar, _motors, _servo),
     _follower(_sonar, _motors, _servo),
-    _rgbCatMode{1, PinMap::RGB_CATMODE, NEO_GRB + NEO_KHZ800},
+    //_rgbCatMode{1, PinMap::RGB_CATMODE, NEO_GRB + NEO_KHZ800},
     _catMode(REMOTE_WALKER)
   {
   }
@@ -186,49 +186,81 @@ public:
     rc &= _remoteWalker.setup();
     rc &= _follower.setup();
 
-    _rgbCatMode.begin();
-    _rgbCatMode.setBrightness(5);
-    _rgbCatMode.setPixelColor(0, 255, 0, 0); // Red
-    _rgbCatMode.show();
+    FastLED.addLeds<WS2812, PinMap::RGB_CATMODE, GRB>(_leds, 8);
+    FastLED.setBrightness(4);
+    fill_solid(_leds, 8, CRGB::Black);
+    FastLED.show();
+    
+    fill_solid(_leds, 8, CRGB::Red);
+    FastLED.show();
 
     testServo(_servo);
     //g_timerServo.start();
     return rc;
   }
 
+  void ledLoop() {
+    static uint32_t _lastMillis = 0;
+    if (millis()-_lastMillis<100) {
+      return;
+    }
+    _lastMillis = millis();
+
+    if (!_espNowConnected) {
+      FastLED.setBrightness(4);
+      fill_rainbow(_leds, 8, millis() / 20);
+      FastLED.show();
+      return;
+    }
+
+    CRGB color = getColorFromCatMode(_catMode);
+    FastLED.setBrightness(4);
+    for (int i=0; i<8; i++) {
+      if (i==3 || i==4) {
+        _leds[i] = color;
+      } else {
+        _leds[i] = CRGB::Black;
+      }
+    }
+    FastLED.show();
+  }
+
   void loop() {
     //Serial.println("zerocat::loop");
+    if (millis() - _lastHeartbeatMillis > CFG::HEARTBEAT_INTERVAL * 3) {
+      _espNowConnected = false;
+    } else {
+      _espNowConnected = true;
+    }
 
     _motors.loop();
+    ledLoop();
 
     switch(_catMode) {
       case REMOTE_WALKER:
         _remoteWalker.loop();
-        _rgbCatMode.setPixelColor(0, 255, 255, 0);
-        _rgbCatMode.show();
         break;
       case FOLLOWER:
         _follower.loop();
-        _rgbCatMode.setPixelColor(0, 0, 255, 0);
-        _rgbCatMode.show();
         break;
       case RANDOM_WALKER:
         _randomWalker.loop();
-        _rgbCatMode.setPixelColor(0, 0, 0, 255);
-        _rgbCatMode.show();
         break;
     }
-
 
     //Serial.println("zerocat::loop end");
   }
 
   void onEspNowSent(const uint8_t * macAddr_, esp_now_send_status_t status) {}
 
+  // Running in ISR context, so keep it short and fast
   void onEspNowReceived(const uint8_t * macAddr_, const uint8_t *incomingData_, int len_) {
-    if (len_!= sizeof(JoystickEvent)) {
-      Serial.println("onEspNowReceived: Invalid JoystickEvent");
-    }
+
+    _lastHeartbeatMillis = millis();
+
+    //if (len_!= sizeof(JoystickEvent)) {
+    //  Serial.println("onEspNowReceived: Invalid JoystickEvent");
+    //}
 
     //bcstem::JoystickEvent* p = (bcstem::JoystickEvent*)incomingData_;
     //Serial.print("onEspNowReceived ");
@@ -236,25 +268,33 @@ public:
   }
 
   // callback function that will be executed when data is received
-  void onEspNowReceivedAction(const uint8_t* espNowReceivedBuffer_, int len_) {
+  // Running in main loop context, not in ISR context
+  void processEspNowPacket(const uint8_t* espNowReceivedBuffer_, int len_) {
 
-    const JoystickEvent* pEvent = reinterpret_cast<const JoystickEvent*>(espNowReceivedBuffer_); // -2048 to 2048
-    //memcpy(&xy, incomingData, sizeof(xy));
+    _espNowConnected = true;
 
-    //Serial.print("onEspNowReceivedAction ");
-    //pEvent->println();
+    const EventBase* pEventBase = reinterpret_cast<const EventBase*>(espNowReceivedBuffer_);
 
-    if (_catMode!=pEvent->catMode) {
-      _catMode = pEvent->catMode;
+    if (pEventBase->type==EVENT_JOYSTICK) {
 
-      if (_catMode==RANDOM_WALKER) {
-        _randomWalker.normalAction();
+      const JoystickEvent* pEvent = reinterpret_cast<const JoystickEvent*>(espNowReceivedBuffer_); // -2048 to 2048
+      //memcpy(&xy, incomingData, sizeof(xy));
+
+      //Serial.print("processEspNowPacket ");
+      //pEvent->println();
+
+      if (_catMode!=pEvent->catMode) {
+        _catMode = pEvent->catMode;
+
+        if (_catMode==RANDOM_WALKER) {
+          _randomWalker.normalAction();
+        }
       }
-    }
 
-    //if (_catMode==REMOTE_WALKER) {
-    _remoteWalker.onControl(pEvent->x, pEvent->y);
-    //}
+      //if (_catMode==REMOTE_WALKER) {
+      _remoteWalker.onJoystickEvent(pEvent->x, pEvent->y);
+      //}
+    }
   }
 
 private:
@@ -266,7 +306,10 @@ private:
   RemoteWalker<CFG, Sonar,MotorSet> _remoteWalker;
   Follower<CFG, Sonar,MotorSet> _follower;
   CatMode _catMode; 
-  Adafruit_NeoPixel _rgbCatMode;
+  //Adafruit_NeoPixel _rgbCatMode;
+  CRGB _leds[8];
+  bool _espNowConnected = false;
+  volatile uint32_t _lastHeartbeatMillis = 0;
 
 };
 

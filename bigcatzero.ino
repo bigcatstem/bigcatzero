@@ -132,7 +132,7 @@ void loop() {
     memcpy(buffer, bcstem::_espNowReceiveBuffer, len);
     bcstem::_espNowReceived = false;
     interrupts();
-    bcstem::g_cat.onEspNowReceivedAction(buffer, len);
+    bcstem::g_cat.processEspNowPacket(buffer, len);
   }
 
   // cat specific loop

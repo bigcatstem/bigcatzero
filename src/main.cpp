@@ -144,7 +144,7 @@ void loop() {
       Serial.println(bcstem::_espNowActionCount);
     }
 
-    bcstem::g_cat.onEspNowReceivedAction(buffer, len);
+    bcstem::g_cat.processEspNowPacket(buffer, len);
   }
 
   // cat specific loop

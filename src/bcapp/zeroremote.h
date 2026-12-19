@@ -7,6 +7,7 @@
 #include "zerocatcommon.h"
 
 #include <ezButton.h>
+#include <fastled.h>
 
 // Range: -2048 to 2048
 // Setup: get center and tolerance
@@ -18,7 +19,7 @@
 
 namespace bcstem {
 
-struct CFG {
+struct CFG : public CommonCFG {
 
   /*
   struct Sonar {
@@ -49,8 +50,6 @@ class ZeroRemote {
     static const uint8_t SW  = 6; //
     static const uint8_t SDA = MCU::SDA; // 8
     static const uint8_t SLC = MCU::SLC; // 9
-
-
   };
 
   struct PinMap4ESP32C3 {
@@ -64,6 +63,9 @@ class ZeroRemote {
     static const uint8_t LED_B = 21; //
     static const uint8_t LED_G = 20; //
     static const uint8_t LED_R = 10; //
+
+    static const uint8_t LED_RGB = 0; //
+
   };
 
 
@@ -118,6 +120,11 @@ public:
     bool rc = true;
     Serial.println("ZeroRemote::setup()");
 
+    FastLED.addLeds<WS2812, PinMap::LED_RGB, GRB>(_leds, 1);
+    FastLED.setBrightness(32);
+    FastLED.showColor(CRGB::Blue);
+    FastLED.show();
+
     constexpr uint32_t f = 5000;
     constexpr uint8_t res = 8;
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -139,28 +146,44 @@ public:
   }
 
   void sendCenter() {
-    sendEvent(0, 0);
+    sendJoystickEvent(0, 0);
     _lastAtCenter = true;
   }
 
-  void sendEvent(int16_t x_, int16_t y_) {
+  template<typename EVENT>
+  bool sendEvent(EVENT e_) {
+    // Send message via ESP-NOW
+    esp_err_t result = esp_now_send(espNowTargetAddr, (uint8_t *) &e_, sizeof(e_));
+    
+    if (result != ESP_OK) {
+      Serial.print("Error sending the data. esp_now_send return ");
+      Serial.println(result);
+      return false;
+    }
+    return true;
+  }    
+
+  void sendJoystickEvent(int16_t x_, int16_t y_) {
     JoystickEvent e {x_, y_, _catMode};
     e.seq = _espNowSeq++;
 
     // Send message via ESP-NOW
+    /*
     esp_err_t result = esp_now_send(espNowTargetAddr, (uint8_t *) &e, sizeof(e));
     
     if (result == ESP_OK) {
       e.print();
       Serial.println(" Sent with success");
-      //Serial.println(_lastAtCenter);
     } else {
       Serial.print("Error sending the data. esp_now_send return ");
       Serial.println(result);
     }
-
-    _lastXY.x = x_;
-    _lastXY.y = y_;
+    */
+    if (sendEvent(e)) {
+      e.println();
+      _lastXY.x = x_;
+      _lastXY.y = y_;
+    }
   }
 
   //
@@ -208,9 +231,30 @@ public:
     return yn;
   }
 
+
+  void ledLoop() {
+
+    if (!_espNowConnected) {
+      FastLED.setBrightness(4);
+      fill_rainbow(_leds, 1, millis() / 20);
+      FastLED.show();
+      return;
+    }
+
+    CRGB color = getColorFromCatMode(_catMode);
+    FastLED.setBrightness(4);
+    fill_solid(_leds, 1, color);
+    FastLED.show();
+
+  }
+
   void loop() {
 
     _button.loop();
+
+    heartbeating();
+
+    ledLoop();
 
     XY16 xy = getXYFromJoystick();
 
@@ -222,7 +266,7 @@ public:
       //  _catMode = CatMode::RANDOM_WALKER;
       //}
 
-      sendEvent(_lastXY.x, _lastXY.y);
+      sendJoystickEvent(_lastXY.x, _lastXY.y);
     }
 
     int16_t x = xy.x;
@@ -274,7 +318,7 @@ public:
       }
     }
 
-    sendEvent(x, y);
+    sendJoystickEvent(x, y);
     _lastAtCenter = false;
     _lastXY.x = x;
     _lastXY.y = y;
@@ -282,8 +326,21 @@ public:
     delay(100);
   }
 
+  void heartbeating() {
+    uint32_t now = millis();
+    if (now - _lastHeartbeatMillis < CFG::HEARTBEAT_INTERVAL) {
+      return;
+    }
+    _lastHeartbeatMillis = millis();
+    HeartbeatEvent hb{_espNowSeq++};
+    if (sendEvent(hb)) {
+      ;
+    } else {
+      Serial.println("Heartbeat send failed");
+    }
+  }
 
-  void onEspNowReceivedAction(const uint8_t *espNowReceivedBuffer_, int len_) {
+  void processEspNowPacket(const uint8_t *espNowReceivedBuffer_, int len_) {
   }
 
   void onEspNowReceived(const uint8_t * macAddr_, const uint8_t *incomingData, int len) {}
@@ -291,8 +348,10 @@ public:
   // callback when data is sent
   void onEspNowSent(const uint8_t * macAddr_, esp_now_send_status_t status) {
     if (status == ESP_NOW_SEND_SUCCESS) {
+      _espNowConnected = true;
       //Serial.println("Delivery Success");
     } else {
+      _espNowConnected = false;
       Serial.print("Last Packet Send Status:");
       Serial.print(status);
       Serial.println(" Delivery Fail");
@@ -305,6 +364,7 @@ public:
 
 private:
 
+  CRGB _leds[1];
   ezButton _button;
   XY16 _lastXY;
   bool _lastAtCenter = true;
@@ -316,6 +376,8 @@ private:
   bool _wasButtonPushed = false;
   CatMode _catMode = REMOTE_WALKER;
   uint16_t _espNowSeq = 0;
+  uint32_t _lastHeartbeatMillis = 0;
+  bool _espNowConnected = false;
 };
 
 } // bcstem

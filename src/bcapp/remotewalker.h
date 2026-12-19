@@ -20,9 +20,9 @@ public:
   }
 
   // -2048->2048
-  void onControl(int16_t x_, int16_t y_) {
+  void onJoystickEvent(int16_t x_, int16_t y_) {
 
-    Serial.print("onControl ");
+    Serial.print("onJoystickEvent ");
     Serial.print(x_);
     Serial.print(",");
     Serial.println(y_);
