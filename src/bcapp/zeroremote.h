@@ -21,6 +21,8 @@ namespace bcstem {
 
 struct CFG : public CommonCFG {
 
+  static constexpr uint8_t toleranceFactor = 6; 
+
   /*
   struct Sonar {
     static constexpr bool enable = true;
@@ -91,15 +93,16 @@ public:
     Stat yData;
     // mid point
 
-    constexpr int SAMPLE_SIZE = 5000;
+    constexpr int SAMPLE_SIZE = 1000;
     for (int i=0;i<SAMPLE_SIZE;i++) {
+      delay(1);
       xData.sample(analogRead(PinMap::VRX));
       yData.sample(analogRead(PinMap::VRY));
     }
     _xCenter = xData.average();
     _yCenter = yData.average();
-    _xTolerance = xData.derivation();
-    _yTolerance = yData.derivation();
+    _xTolerance = xData.derivation() * CFG::toleranceFactor;
+    _yTolerance = yData.derivation() * CFG::toleranceFactor;
 
     Serial.print("Center:");
     Serial.print(_xCenter);
@@ -304,7 +307,7 @@ public:
         _lastCounter = 0;
         sendCenter();
       }
-      delay(5);
+      //delay(5);
       return;
     }
 
@@ -313,17 +316,24 @@ public:
       if (_lastCounter++ > 1000) {
         _lastCounter = 0;
       } else {
-        delay(5);
+        //delay(5);
         return;
       }
     }
+
+    static uint32_t s_lastSendTime = 0;
+
+    if (millis()-s_lastSendTime < 100) {
+      return;
+    }
+    s_lastSendTime = millis();
 
     sendJoystickEvent(x, y);
     _lastAtCenter = false;
     _lastXY.x = x;
     _lastXY.y = y;
 
-    delay(100);
+    //delay(100);
   }
 
   void heartbeating() {
@@ -374,7 +384,7 @@ private:
   int16_t _yTolerance;
   int _lastCounter = 0;
   bool _wasButtonPushed = false;
-  CatMode _catMode = REMOTE_WALKER;
+  CatMode _catMode = REMOTE_WALKER_SPEED;
   uint16_t _espNowSeq = 0;
   uint32_t _lastHeartbeatMillis = 0;
   bool _espNowConnected = false;

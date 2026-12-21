@@ -97,6 +97,17 @@ public:
 
 
   void stop() {
+    if (_leftSpeed==0 && 
+        _rightSpeed==0 && 
+        _targetLeftSpeed==0 && 
+        _targetRightSpeed==0)
+    {
+      return;
+    }
+
+    _targetLeftSpeed = 0;
+    _targetRightSpeed = 0;
+
     moveAnalogLeft(0);
     moveAnalogRight(0);
   }

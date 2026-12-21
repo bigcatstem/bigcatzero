@@ -20,6 +20,19 @@ public:
   }
 
   // -2048->2048
+  void onJoystickSetSpeedEvent(int16_t x_, int16_t y_) {
+    if (x_ >= 2048*9/10) {
+      _speed += 1;
+    }
+    if (x_ <= -2048*9/10) {
+      _speed -= 1;
+    }
+
+    if (_speed<1) { _speed = 1; }
+    if (_speed>8) { _speed = 8; }
+  }
+
+  // -2048->2048
   void onJoystickEvent(int16_t x_, int16_t y_) {
 
     Serial.print("onJoystickEvent ");
@@ -118,6 +131,10 @@ public:
 
   void loop() {
     checkBlockedAndBackward();
+  }
+
+  Speed getSpeed() const {
+    return _speed;
   }
 
 private:

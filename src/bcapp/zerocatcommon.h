@@ -10,6 +10,7 @@ struct CommonCFG {
 
 enum CatMode : uint8_t {
   RANDOM_WALKER = 0,
+  REMOTE_WALKER_SPEED,
   REMOTE_WALKER,
   FOLLOWER,
   CAT_MODE_MAX
@@ -21,12 +22,13 @@ CRGB getColorFromCatMode(CatMode catMode_) {
       return CRGB::Blue;
     case REMOTE_WALKER:
       return CRGB::Yellow;
+    case REMOTE_WALKER_SPEED:
+      return CRGB::White;
     case FOLLOWER:
       return CRGB::Green;
     default:
       return CRGB::Black;
   }
-
 
 }
 

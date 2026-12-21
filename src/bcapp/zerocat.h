@@ -19,6 +19,9 @@
 
 //#include <Adafruit_NeoPixel.h>
 
+#define LED_COUNT 1
+#define LED_BRIGHTNESS 4
+
 namespace bcstem {
 
 struct CFG : public CommonCFG {
@@ -168,7 +171,7 @@ public:
     _remoteWalker(_sonar, _motors, _servo),
     _follower(_sonar, _motors, _servo),
     //_rgbCatMode{1, PinMap::RGB_CATMODE, NEO_GRB + NEO_KHZ800},
-    _catMode(REMOTE_WALKER)
+    _catMode(REMOTE_WALKER_SPEED)
   {
   }
 
@@ -186,12 +189,12 @@ public:
     rc &= _remoteWalker.setup();
     rc &= _follower.setup();
 
-    FastLED.addLeds<WS2812, PinMap::RGB_CATMODE, GRB>(_leds, 8);
-    FastLED.setBrightness(4);
-    fill_solid(_leds, 8, CRGB::Black);
-    FastLED.show();
+    FastLED.addLeds<WS2812, PinMap::RGB_CATMODE, GRB>(_leds, LED_COUNT);
+    FastLED.setBrightness(LED_BRIGHTNESS);
+    FastLED.clear();
     
-    fill_solid(_leds, 8, CRGB::Red);
+    //fill_solid(_leds, LED_COUNT, CRGB::Red);
+    _leds[0] = CRGB::Red;
     FastLED.show();
 
     testServo(_servo);
@@ -200,28 +203,43 @@ public:
   }
 
   void ledLoop() {
-    static uint32_t _lastMillis = 0;
-    if (millis()-_lastMillis<100) {
-      return;
-    }
-    _lastMillis = millis();
+
+    static bool s_wasConnected = false;
 
     if (!_espNowConnected) {
-      FastLED.setBrightness(4);
-      fill_rainbow(_leds, 8, millis() / 20);
+      s_wasConnected = false;
+      FastLED.setBrightness(LED_BRIGHTNESS);
+      fill_rainbow(_leds, 1, millis() / 10);
       FastLED.show();
       return;
     }
 
-    CRGB color = getColorFromCatMode(_catMode);
-    FastLED.setBrightness(4);
-    for (int i=0; i<8; i++) {
-      if (i==3 || i==4) {
-        _leds[i] = color;
-      } else {
-        _leds[i] = CRGB::Black;
-      }
+    static uint32_t s_lastMillis = 0;
+    if (millis()-s_lastMillis<100) {
+      return;
     }
+    s_lastMillis = millis();
+
+    if (!s_wasConnected) {
+      FastLED.clear();
+    }
+
+    s_wasConnected = true;
+    CRGB color = getColorFromCatMode(_catMode);
+
+    uint8_t brightness = LED_BRIGHTNESS;
+    if (_catMode==REMOTE_WALKER_SPEED) {
+      brightness = map(_remoteWalker.getSpeed(), 1, 8, 1, 16);
+    }
+
+    FastLED.setBrightness(brightness);
+    //for (int i=0; i<LED_COUNT; i++) {
+      //if (i==3 || i==4) {
+        _leds[0] = color;
+      //} else {
+      //  _leds[i] = CRGB::Black;
+      //}
+    //}
     FastLED.show();
   }
 
@@ -236,16 +254,24 @@ public:
     _motors.loop();
     ledLoop();
 
-    switch(_catMode) {
-      case REMOTE_WALKER:
-        _remoteWalker.loop();
-        break;
-      case FOLLOWER:
-        _follower.loop();
-        break;
-      case RANDOM_WALKER:
-        _randomWalker.loop();
-        break;
+    if (_espNowConnected) {
+      switch(_catMode) {
+        case REMOTE_WALKER:
+          _remoteWalker.loop();
+          break;
+        case FOLLOWER:
+          _follower.loop();
+          break;
+        case REMOTE_WALKER_SPEED:
+          _motors.stop();
+          //_remoteWalker.loop();
+          break;
+        case RANDOM_WALKER:
+          _randomWalker.loop();
+          break;
+      }
+    } else {
+      _motors.stop();
     }
 
     //Serial.println("zerocat::loop end");
@@ -284,16 +310,22 @@ public:
       //pEvent->println();
 
       if (_catMode!=pEvent->catMode) {
+        // switch mode
         _catMode = pEvent->catMode;
 
         if (_catMode==RANDOM_WALKER) {
           _randomWalker.normalAction();
+        } else {
+          _motors.stop();
         }
       }
 
-      //if (_catMode==REMOTE_WALKER) {
-      _remoteWalker.onJoystickEvent(pEvent->x, pEvent->y);
-      //}
+      if (_catMode==REMOTE_WALKER_SPEED) {
+        _remoteWalker.onJoystickSetSpeedEvent(pEvent->x, pEvent->y);
+      } else {
+        _remoteWalker.onJoystickEvent(pEvent->x, pEvent->y);
+      }
+
     }
   }
 
@@ -307,7 +339,7 @@ private:
   Follower<CFG, Sonar,MotorSet> _follower;
   CatMode _catMode; 
   //Adafruit_NeoPixel _rgbCatMode;
-  CRGB _leds[8];
+  CRGB _leds[LED_COUNT];
   bool _espNowConnected = false;
   volatile uint32_t _lastHeartbeatMillis = 0;
 
