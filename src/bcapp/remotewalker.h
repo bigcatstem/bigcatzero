@@ -21,15 +21,15 @@ public:
 
   // -2048->2048
   void onJoystickSetSpeedEvent(int16_t x_, int16_t y_) {
-    if (x_ >= 2048*9/10) {
-      _speed += 1;
+    if (x_ >= 2048*9/10 || y_ >= 2048*9/10) {
+      _speedFactor += 1;
     }
-    if (x_ <= -2048*9/10) {
-      _speed -= 1;
+    if (x_ <= -2048*9/10 || y_ <= -2048*9/10) {
+      _speedFactor -= 1;
     }
 
-    if (_speed<1) { _speed = 1; }
-    if (_speed>8) { _speed = 8; }
+    if (_speedFactor<1) { _speedFactor = 1; }
+    if (_speedFactor>8) { _speedFactor = 8; }
   }
 
   // -2048->2048
@@ -77,18 +77,9 @@ public:
     }
     
     int32_t r = sqrt (fx*fx + fy*fy);
-
-    r = r * _speed / 8;
+    r = r * _speedFactor / 8;
 
     int16_t o = r * cos(2*(ft-3.14/2));
-
-    /*
-    Serial.print("onControl ");
-    Serial.print(ft*180/3.14);Serial.print(" ");
-    Serial.print(r);Serial.print(" ");
-    Serial.print(o);Serial.print(" ");
-    Serial.println(q);
-    */
 
     if (q==1) {
       move(r, o);
@@ -101,7 +92,6 @@ public:
     }
 
     checkBlockedAndBackward();
-
   }
 
   bool setup() {
@@ -110,7 +100,8 @@ public:
   }
 
   bool checkBlockedAndBackward() {
-    bool isBlocked = _sonar.isBlocked();
+    bool isForward = _motors.leftSpeed() > 0 && _motors.rightSpeed() > 0;
+    bool isBlocked = isForward && _sonar.isBlocked();
     if (isBlocked) {
       Serial.println("remotewalker blocked");
       _motors.moveAnalog(-75, -75);
@@ -133,8 +124,8 @@ public:
     checkBlockedAndBackward();
   }
 
-  Speed getSpeed() const {
-    return _speed;
+  Speed getSpeedFactor() const {
+    return _speedFactor;
   }
 
 private:
@@ -143,7 +134,7 @@ private:
   MOTORSET& _motors;
   Servo& _servo;
 
-  Speed _speed = 4;
+  Speed _speedFactor = 4;
 
   bool _wasBlocked = false;
 

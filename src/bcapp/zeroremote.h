@@ -21,7 +21,7 @@ namespace bcstem {
 
 struct CFG : public CommonCFG {
 
-  static constexpr uint8_t toleranceFactor = 6; 
+  static constexpr uint8_t toleranceFactor = 1; 
 
   /*
   struct Sonar {
@@ -62,11 +62,11 @@ class ZeroRemote {
     static const uint8_t SDA = MCU::SDA; // -1
     static const uint8_t SLC = MCU::SLC; // -1
 
-    static const uint8_t LED_B = 21; //
+    static const uint8_t LED_B = 9; //
     static const uint8_t LED_G = 20; //
     static const uint8_t LED_R = 10; //
 
-    static const uint8_t LED_RGB = 0; //
+    static const uint8_t LED_RGB = 21; //0; //
 
   };
 
@@ -124,8 +124,8 @@ public:
     Serial.println("ZeroRemote::setup()");
 
     FastLED.addLeds<WS2812, PinMap::LED_RGB, GRB>(_leds, 1);
-    FastLED.setBrightness(32);
-    FastLED.showColor(CRGB::Blue);
+    FastLED.setBrightness(4);
+    _leds[0] = CRGB::Red;
     FastLED.show();
 
     constexpr uint32_t f = 5000;
@@ -235,11 +235,15 @@ public:
   }
 
 
-  void ledLoop() {
+  void ledLoop(uint8_t r, uint8_t g, uint8_t b) {
 
     if (!_espNowConnected) {
-      FastLED.setBrightness(4);
-      fill_rainbow(_leds, 1, millis() / 20);
+      //FastLED.setBrightness(4);
+      if (r==0 && g==0 && b==0) {
+        fill_rainbow(_leds, 1, millis() / 20);
+      } else {
+        _leds[0] = CRGB{r, g, b};
+      }
       FastLED.show();
       return;
     }
@@ -257,17 +261,15 @@ public:
 
     heartbeating();
 
-    ledLoop();
-
     XY16 xy = getXYFromJoystick();
 
     if (isButtonNewlyPushed(_wasButtonPushed)) {
 
       Serial.println("Button pushed, change mode");
       _catMode = static_cast<CatMode>((_catMode + 1) % CatMode::CAT_MODE_MAX);
-      //if (_catMode >= CatMode::CAT_MODE_MAX) {
-      //  _catMode = CatMode::RANDOM_WALKER;
-      //}
+      if (_catMode==CatMode::RANDOM_WALKER) {
+        _catMode = static_cast<CatMode>(_catMode + 1);
+      }
 
       sendJoystickEvent(_lastXY.x, _lastXY.y);
     }
@@ -294,6 +296,8 @@ public:
     analogWrite(PinMap::LED_R, r);
     analogWrite(PinMap::LED_G, g);
     analogWrite(PinMap::LED_B, b);
+
+    ledLoop(r, g, b);
 
     //Serial.print(r);
     //Serial.print(" , ");
@@ -323,7 +327,7 @@ public:
 
     static uint32_t s_lastSendTime = 0;
 
-    if (millis()-s_lastSendTime < 100) {
+    if (millis()-s_lastSendTime < 200) {
       return;
     }
     s_lastSendTime = millis();

@@ -19,8 +19,8 @@
 
 //#include <Adafruit_NeoPixel.h>
 
-#define LED_COUNT 1
-#define LED_BRIGHTNESS 4
+#define LED_COUNT 8
+#define LED_BRIGHTNESS 3
 
 namespace bcstem {
 
@@ -199,22 +199,28 @@ public:
 
     testServo(_servo);
     //g_timerServo.start();
+
+    _lastHeartbeatMillis = 0;
     return rc;
   }
 
   void ledLoop() {
-
     static bool s_wasConnected = false;
+    static uint32_t s_lastMillis = 0;
+    static CatMode s_lastCatMode = CatMode::CAT_MODE_MAX;
+
+    uint8_t brightness = LED_BRIGHTNESS;
 
     if (!_espNowConnected) {
       s_wasConnected = false;
       FastLED.setBrightness(LED_BRIGHTNESS);
-      fill_rainbow(_leds, 1, millis() / 10);
+      fill_rainbow(_leds, LED_COUNT, millis() / 20);
       FastLED.show();
       return;
     }
 
-    static uint32_t s_lastMillis = 0;
+    // connected
+
     if (millis()-s_lastMillis<100) {
       return;
     }
@@ -227,28 +233,72 @@ public:
     s_wasConnected = true;
     CRGB color = getColorFromCatMode(_catMode);
 
-    uint8_t brightness = LED_BRIGHTNESS;
+    FastLED.setBrightness(brightness);
+
     if (_catMode==REMOTE_WALKER_SPEED) {
-      brightness = map(_remoteWalker.getSpeed(), 1, 8, 1, 16);
+      //brightness = map(_remoteWalker.getSpeedFactor(), 2, 8, 1, 16);
+      //FastLED.clear();
+      uint8_t sf = _remoteWalker.getSpeedFactor();
+      for (uint8_t i=0;i<sf;i++) {
+        _leds[i] = color;
+      }
+      for (uint8_t i=sf;i<LED_COUNT;i++) {
+        _leds[i] = CRGB::Black;
+      }
+      FastLED.show();
+      return;
     }
 
-    FastLED.setBrightness(brightness);
-    //for (int i=0; i<LED_COUNT; i++) {
-      //if (i==3 || i==4) {
-        _leds[0] = color;
-      //} else {
-      //  _leds[i] = CRGB::Black;
-      //}
-    //}
-    FastLED.show();
+    int delay1 = 50;
+
+    if (_catMode != s_lastCatMode) {
+
+      s_lastCatMode = _catMode;
+      FastLED.clear();
+
+      for (int u=0;u<=3;u++) {
+        if (u!=0) {
+          _leds[3-u+1] = CRGB::Black; 
+          _leds[4+u-1] = CRGB::Black;
+        }
+        _leds[3-u] = color;       
+        _leds[4+u] = color;
+        FastLED.show();
+        delay(delay1);
+      }
+
+      for (int u=1;u<=3;u++) {
+        if (u!=0) {
+          _leds[u-1] = CRGB::Black; 
+          _leds[7-u+1] = CRGB::Black;
+        }
+        _leds[u] = color;       
+        _leds[7-u] = color;
+        FastLED.show();
+        if (u!=3) {
+          delay(delay1);
+        }
+      }
+    }
+  }
+
+  bool checkHeartbeat() {
+    uint32_t d = millis() - _lastHeartbeatMillis;
+    if (d > CFG::HEARTBEAT_INTERVAL * 4 || _lastHeartbeatMillis==0) {
+      _espNowConnected = false;
+    } else {
+      _espNowConnected = true;
+    }
+
+    return _espNowConnected;
   }
 
   void loop() {
     //Serial.println("zerocat::loop");
-    if (millis() - _lastHeartbeatMillis > CFG::HEARTBEAT_INTERVAL * 3) {
-      _espNowConnected = false;
-    } else {
-      _espNowConnected = true;
+
+    if (!checkHeartbeat()) {
+      ;
+      //_motors.stop();
     }
 
     _motors.loop();
@@ -282,7 +332,6 @@ public:
   // Running in ISR context, so keep it short and fast
   void onEspNowReceived(const uint8_t * macAddr_, const uint8_t *incomingData_, int len_) {
 
-    _lastHeartbeatMillis = millis();
 
     //if (len_!= sizeof(JoystickEvent)) {
     //  Serial.println("onEspNowReceived: Invalid JoystickEvent");
@@ -297,35 +346,45 @@ public:
   // Running in main loop context, not in ISR context
   void processEspNowPacket(const uint8_t* espNowReceivedBuffer_, int len_) {
 
-    _espNowConnected = true;
+    if (len_ >= sizeof(EventBase)) {
+      const EventBase* pBaseEvent = reinterpret_cast<const EventBase*>(espNowReceivedBuffer_);
+      if (pBaseEvent->type==EVENT_HEARTBEAT) {
+        _lastHeartbeatMillis = millis();
+        _espNowConnected = true;
+      }
 
-    const EventBase* pEventBase = reinterpret_cast<const EventBase*>(espNowReceivedBuffer_);
+      if (pBaseEvent->type==EVENT_JOYSTICK && len_ >= sizeof(JoystickEvent)) {
+        const JoystickEvent* pEvent = reinterpret_cast<const JoystickEvent*>(espNowReceivedBuffer_); // -2048 to 2048
+        //memcpy(&xy, incomingData, sizeof(xy));
 
-    if (pEventBase->type==EVENT_JOYSTICK) {
+        //Serial.print("processEspNowPacket ");
+        //pEvent->println();
 
-      const JoystickEvent* pEvent = reinterpret_cast<const JoystickEvent*>(espNowReceivedBuffer_); // -2048 to 2048
-      //memcpy(&xy, incomingData, sizeof(xy));
+        if (_catMode!=pEvent->catMode) {
+          // switch mode
+          _catMode = pEvent->catMode;
 
-      //Serial.print("processEspNowPacket ");
-      //pEvent->println();
+          if (_catMode==RANDOM_WALKER) {
+            _randomWalker.normalAction();
+          } else {
+            _motors.stop();
+          }
+        }
 
-      if (_catMode!=pEvent->catMode) {
-        // switch mode
-        _catMode = pEvent->catMode;
+        switch(_catMode) {
+          case RANDOM_WALKER:
+          case REMOTE_WALKER:
+            _remoteWalker.onJoystickEvent(pEvent->x, pEvent->y);
+          break;
 
-        if (_catMode==RANDOM_WALKER) {
-          _randomWalker.normalAction();
-        } else {
-          _motors.stop();
+          case REMOTE_WALKER_SPEED:
+            _remoteWalker.onJoystickSetSpeedEvent(pEvent->x, pEvent->y);
+          break;
+
+          case FOLLOWER:
+          break;
         }
       }
-
-      if (_catMode==REMOTE_WALKER_SPEED) {
-        _remoteWalker.onJoystickSetSpeedEvent(pEvent->x, pEvent->y);
-      } else {
-        _remoteWalker.onJoystickEvent(pEvent->x, pEvent->y);
-      }
-
     }
   }
 

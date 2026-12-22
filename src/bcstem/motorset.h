@@ -124,6 +124,7 @@ public:
 
     Speed dl = abs(_targetLeftSpeed-_leftSpeed);
     Speed dr = abs(_targetRightSpeed-_rightSpeed);
+    /*
     if (dl>255 || dr>255) {
       stop();
       Serial.print("MotorSet6612T::moveAnalog protection: ");
@@ -132,6 +133,7 @@ public:
       Serial.println(_targetRightSpeed);
       return;
     }
+    */
 
     Speed l = _targetLeftSpeed;
     Speed r = _targetRightSpeed;
