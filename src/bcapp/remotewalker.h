@@ -33,7 +33,7 @@ public:
   }
 
   // -2048->2048
-  void onJoystickEvent(int16_t x_, int16_t y_) {
+  void onJoystickEvent0(int16_t x_, int16_t y_) {
 
     Serial.print("onJoystickEvent ");
     Serial.print(x_);
@@ -94,6 +94,69 @@ public:
     checkBlockedAndBackward();
   }
 
+  // -2048->2048
+  void onJoystickEvent(int16_t x_, int16_t y_) {
+
+    Serial.print("onJoystickEvent ");
+    Serial.print(x_);
+    Serial.print(",");
+    Serial.println(y_);
+
+    if (x_==0 && y_==0) {
+      move(0, 0);
+      return;
+    }
+
+
+    // -256->256
+    int16_t x = x_ / 8;
+    int16_t y = y_ / 8;
+
+    float fy = abs(y);
+    float fx = abs(x);
+    float ft = atan(fy/fx);
+
+    uint8_t q = 0;
+    const float pi = 3.14;
+    if (x>0 && y>=0) {
+      ft = ft;
+      q = 1;
+    } else if (x<=0 && y>0) {
+      ft = pi - ft;
+      q = 2;
+    } else if (x<0 && y<=0) {
+      ft = pi + ft;
+      q = 3;
+    } else if (x>=0 && y<0) {
+      ft = 2*pi - ft;
+      q = 4;
+    }
+    
+    int32_t r = sqrt (fx*fx + fy*fy);
+    r = r * _speedFactor / 8;
+
+    int32_t o = r;
+    if (x>50 || x<-50) {
+      o = r / 3;
+      if (abs(x)>abs(y)) {
+        o = 0;
+      }
+    }
+
+    if (q==1) {
+      move(r, o);
+    } else if (q==2) {
+      move(o, r);
+    } else if (q==3) {
+      move(o*-1, o*-1);
+    } else if (q==4) {
+      move(o*-1, o*-1);
+    }
+
+    //checkBlockedAndBackward();
+  }
+
+
   bool setup() {
     Serial.println("RemoteWalker::setup");
     return true;
@@ -121,7 +184,7 @@ public:
   }
 
   void loop() {
-    checkBlockedAndBackward();
+    //checkBlockedAndBackward();
   }
 
   Speed getSpeedFactor() const {

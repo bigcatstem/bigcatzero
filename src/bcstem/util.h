@@ -52,7 +52,7 @@ public:
 
 };
 
-// number /////////////////////////////////////////////////////
+// number/math /////////////////////////////////////////////////////
 
 inline bool isBetween(int x_, int a_, int b_) {
   return x_>=a_ && x_<=b_;
@@ -60,6 +60,12 @@ inline bool isBetween(int x_, int a_, int b_) {
 
 inline int delta(int x_, int y_) {
   return abs(x_ - y_);
+}
+
+inline bool isOpposite(int x_, int y_) {
+  if (x_>0 && y_<0) { return true; }
+  if (y_>0 && x_<0) { return true; }
+  return false;
 }
 
 struct Stat {

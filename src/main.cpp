@@ -137,12 +137,14 @@ void loop() {
     bcstem::_espNowReceived = false;
     interrupts();
 
+    /*
     if (espNowReceiveCount!=bcstem::_espNowActionCount) {
       Serial.print("ESP-NOW receive count: ");
       Serial.print(espNowReceiveCount);
       Serial.print(" / action count: ");
       Serial.println(bcstem::_espNowActionCount);
     }
+    */
 
     bcstem::g_cat.processEspNowPacket(buffer, len);
   }

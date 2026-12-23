@@ -39,7 +39,7 @@ struct CFG : public CommonCFG {
     static constexpr int SCALED_UB   = 255;
     static constexpr uint32_t PWM_FREQUENCY = 20000;
     static constexpr uint8_t PWM_RESOLUTION = 8;
-    static constexpr Speed SMOOTHING_THRESHOLD = 10;
+    static constexpr Speed SMOOTHING_THRESHOLD = 50;
   };
 
 };
@@ -237,8 +237,12 @@ public:
 
     if (_catMode==REMOTE_WALKER_SPEED) {
       //brightness = map(_remoteWalker.getSpeedFactor(), 2, 8, 1, 16);
-      //FastLED.clear();
+    
       uint8_t sf = _remoteWalker.getSpeedFactor();
+      if (sf==8) {
+        color = CRGB::Red;
+      }
+
       for (uint8_t i=0;i<sf;i++) {
         _leds[i] = color;
       }

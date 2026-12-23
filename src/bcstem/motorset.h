@@ -124,28 +124,34 @@ public:
 
     Speed dl = abs(_targetLeftSpeed-_leftSpeed);
     Speed dr = abs(_targetRightSpeed-_rightSpeed);
-    /*
-    if (dl>255 || dr>255) {
-      stop();
+    Speed l = _targetLeftSpeed;
+    Speed r = _targetRightSpeed;
+    bool protection = (isOpposite(_targetLeftSpeed, _leftSpeed) ||
+        isOpposite(_targetRightSpeed, _rightSpeed)) && (dl>255 || dr > 255);
+
+    if (protection) 
+    {
+      l = 0;
+      r = 0;
       Serial.print("MotorSet6612T::moveAnalog protection: ");
       Serial.print(_targetLeftSpeed);
       Serial.print(",");
       Serial.println(_targetRightSpeed);
-      return;
-    }
-    */
-
-    Speed l = _targetLeftSpeed;
-    Speed r = _targetRightSpeed;
-    if (dl > MCFG::SMOOTHING_THRESHOLD) {
-      l = (_targetLeftSpeed+_leftSpeed) / 2;
-    }
-    if (dr > MCFG::SMOOTHING_THRESHOLD) { 
-      r = (_targetRightSpeed+_rightSpeed) / 2;
+    } else {
+      if (dl > MCFG::SMOOTHING_THRESHOLD) {
+        l = (_targetLeftSpeed+_leftSpeed) / 2;
+      }
+      if (dr > MCFG::SMOOTHING_THRESHOLD) { 
+        r = (_targetRightSpeed+_rightSpeed) / 2;
+      }
     }
 
     moveAnalogLeft(l);
     moveAnalogRight(r);
+
+    if (protection) {
+      delay(1000);
+    }
   }
 
   void forward()     { moveAnalog(_defaultSpeed,    _defaultSpeed); }
@@ -188,8 +194,8 @@ protected:
       analogWrite(pwm_, scaled * -1);
       Serial.println(" Backward");
     } else {
-      digitalWrite(in1_, HIGH);
-      digitalWrite(in2_, HIGH);
+      digitalWrite(in1_, LOW);
+      digitalWrite(in2_, LOW);
       analogWrite(pwm_, 0);
       Serial.println(" Stop");
     }
