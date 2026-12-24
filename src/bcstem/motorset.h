@@ -112,6 +112,11 @@ public:
     moveAnalogRight(0);
   }
 
+
+  void move(Speed lSpeed_, Speed rSpeed_) {
+    moveAnalog(lSpeed_, rSpeed_);
+  }
+
   void moveAnalog(Speed lSpeed_, Speed rSpeed_) {
     _targetLeftSpeed = lSpeed_;
     _targetRightSpeed = rSpeed_;

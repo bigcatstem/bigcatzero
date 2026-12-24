@@ -42,6 +42,19 @@ struct CFG : public CommonCFG {
     static constexpr Speed SMOOTHING_THRESHOLD = 50;
   };
 
+  struct RemoteWalker {
+    static constexpr uint8_t speedFactor = 5;
+  };
+
+  struct Follower {
+    static constexpr uint16_t mmClose      = 200;
+    static constexpr uint16_t mmFar        = 300;
+    static constexpr uint16_t mmReachLimit = 600;
+
+    static constexpr Speed swingSpeed = 256 * 5 / 16;
+    static constexpr int swingInterval = 50;
+  };
+
 };
 
 class ZeroCat {

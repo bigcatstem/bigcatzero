@@ -7,6 +7,8 @@ namespace bcstem {
 template<typename CFG, typename SONAR, typename MOTORSET>
 class RemoteWalker {
 
+  using C = typename CFG::RemoteWalker;
+
 public:
 
   RemoteWalker(SONAR& sonar_, MOTORSET& motors_, Servo& servo_):
@@ -16,7 +18,7 @@ public:
   {}
 
   void move(Speed lSpeed_, Speed rSpeed_) {
-    _motors.moveAnalog(lSpeed_, rSpeed_);
+    _motors.move(lSpeed_, rSpeed_);
   }
 
   // -2048->2048
@@ -112,46 +114,58 @@ public:
     int16_t x = x_ / 8;
     int16_t y = y_ / 8;
 
+    const float pi = 3.14;
     float fy = abs(y);
     float fx = abs(x);
-    float ft = atan(fy/fx);
+    float ft = 0;
+    if (fx!=0) {
+      ft = atan(fy/fx);
+    } else {
+      ft = pi / 2;
+    }
+    uint16_t deg = ft * 180 / pi;
 
     uint8_t q = 0;
-    const float pi = 3.14;
     if (x>0 && y>=0) {
-      ft = ft;
       q = 1;
     } else if (x<=0 && y>0) {
-      ft = pi - ft;
+      deg = 180 - deg;
       q = 2;
     } else if (x<0 && y<=0) {
-      ft = pi + ft;
+      deg = 180 + deg;
       q = 3;
     } else if (x>=0 && y<0) {
-      ft = 2*pi - ft;
+      deg = 360 - deg;
       q = 4;
     }
-    
-    int32_t r = sqrt (fx*fx + fy*fy);
-    r = r * _speedFactor / 8;
 
-    int32_t o = r;
-    if (x>50 || x<-50) {
-      o = r / 3;
-      if (abs(x)>abs(y)) {
-        o = 0;
-      }
-    }
+    int32_t R = sqrt (fx*fx + fy*fy);
+    R = R * _speedFactor / 8;
 
-    if (q==1) {
-      move(r, o);
-    } else if (q==2) {
-      move(o, r);
-    } else if (q==3) {
-      move(o*-1, o*-1);
-    } else if (q==4) {
-      move(o*-1, o*-1);
+    int32_t l = R;
+    int32_t r = R;
+    int16_t a = 23;
+
+    if (deg >= 360-a || deg <= a) {
+      r = 0;
+    } else if (deg > a && deg < a+45) {
+      r = R / 3;
+    } else if (deg >= 90-a && deg <= 90+a) {
+      ;
+    } else if (deg > 90+a && deg < 90+a+45) {
+      l = R / 3;
+    } else if (deg >= 180-a && deg <= 180+a) {
+      l = 0;
+    } else if (deg > 180+a && deg < 180+a+45) {
+      l = R * -1;
+    } else if (deg >= 270-a && deg <= 270+a) {
+      r = R * -1;
+      l = R * -1;
+    } else if (deg > 270+a && deg < 270+a+45) {
+      r = R * -1;
     }
+  
+    move(l, r);
 
     //checkBlockedAndBackward();
   }
@@ -167,13 +181,13 @@ public:
     bool isBlocked = isForward && _sonar.isBlocked();
     if (isBlocked) {
       Serial.println("remotewalker blocked");
-      _motors.moveAnalog(-75, -75);
+      _motors.move(-75, -75);
     } 
 
     // unblock
     if (_wasBlocked && !isBlocked) {
       Serial.println("remotewalker unblocked");
-      _motors.moveAnalog(0, 0);
+      _motors.move(0, 0);
       _wasBlocked = false;
     }
 
@@ -197,7 +211,7 @@ private:
   MOTORSET& _motors;
   Servo& _servo;
 
-  Speed _speedFactor = 4;
+  Speed _speedFactor = C::speedFactor;
 
   bool _wasBlocked = false;
 
