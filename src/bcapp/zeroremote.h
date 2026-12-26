@@ -96,8 +96,8 @@ public:
     constexpr int SAMPLE_SIZE = 1000;
     for (int i=0;i<SAMPLE_SIZE;i++) {
       delay(1);
-      xData.sample(analogRead(PinMap::VRX));
-      yData.sample(analogRead(PinMap::VRY));
+      xData.sample(getX());
+      yData.sample(getY());
     }
     _xCenter = xData.average();
     _yCenter = yData.average();
@@ -189,6 +189,16 @@ public:
     }
   }
 
+  static constexpr int16_t ANALOG_MAX = 4096;
+
+  int16_t getX() {
+    return ANALOG_MAX - analogRead(PinMap::VRX);
+  }
+
+  int16_t getY() {
+    return ANALOG_MAX - analogRead(PinMap::VRY);
+  }
+ 
   //
   XY16 getXYFromJoystick() {
     Stat xs;
@@ -197,8 +207,8 @@ public:
     constexpr int SAMPLE_SIZE = 10;
     for  (int i=0;i<SAMPLE_SIZE;i++) {
 
-      int16_t x0 = analogRead(PinMap::VRX);
-      int16_t y0 = analogRead(PinMap::VRY);
+      int16_t x0 = getX();
+      int16_t y0 = getY();
       int16_t x;
       int16_t y;
       if (x0 > _xCenter) {

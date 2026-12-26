@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ESP32Servo.h>
+//#include <FastLED.h>
 
 namespace bcstem {
 
@@ -11,10 +12,11 @@ class Follower {
 
 public:
 
-  Follower(SONAR& sonar_, MOTORSET& motors_, Servo& servo_):
+  Follower(SONAR& sonar_, MOTORSET& motors_, Servo& servo_, CRGB* pLeds_):
     _sonar(sonar_),
     _motors(motors_),
-    _servo(servo_)
+    _servo(servo_),
+    _pLeds(pLeds_)
   {}
 
   bool setup() {
@@ -38,22 +40,84 @@ public:
     delay(interval);    
   }
 
-  bool swing() {
-    Serial.print("followr search ");
-    Serial.print(_currentSearchPosition);
+  void swing() {
+    Serial.print("follower search ");
+    Serial.println(_currentSearchPosition);
 
     int n = sqrt(_currentSearchPosition * 2);
-    bool swingToLeft = (n%2==0);
-    swing(swingToLeft);
-    return swingToLeft;
+    _swingToLeft = (n%2==0);
+    swing(_swingToLeft);
+  }
+
+  void ledLoop() {
+
+    static bool s_lastSwingToLeft = false;
+
+    auto color = getColorFromCatMode(FOLLOWER);
+    auto constexpr ledCount = CFG::LEDS::ledCount;
+
+
+    auto fnLEDs = [&](bool (fn)(uint8_t)){
+      for (uint8_t u=0;u<ledCount;u++) {
+        if (fn(u)) {
+          *(_pLeds + u) = color;
+        } else {
+          *(_pLeds + u) = CRGB::Black;
+        }
+      }
+    };
+
+    switch (_lastSonarResult) {
+      case SonarBase::Result::OUT_OF_REACH: {
+
+        if (_swingToLeft!=s_lastSwingToLeft) {
+          for (uint8_t u=0;u<ledCount;u++) {
+            if (_swingToLeft) {
+              *(_pLeds + u) = color;
+              if (u!=0) {
+                *(_pLeds + (u-1)) = CRGB::Black;
+              }
+            } else {
+              *(_pLeds + (7-u)) = color;
+              if (u!=7) {
+                *(_pLeds + (7-u+1)) = CRGB::Black;
+              }
+            }
+            FastLED.show();
+            delay(20);
+          }
+        }
+
+        if (_swingToLeft) {
+          fnLEDs( [](auto u){ return u==6 || u==7; } );
+        } else {
+          fnLEDs( [](auto u){ return u==0 || u==1; } );
+        }
+
+        s_lastSwingToLeft = _swingToLeft;
+        break;
+      }
+      case SonarBase::Result::IN_RANGE: {
+        fnLEDs( [](auto u){ return u==3 || u==4; } );
+        break;
+      }
+      case SonarBase::Result::TOO_FAR: {
+        fnLEDs( [](auto u){ return u==2 || u==5; } );
+        break;
+      }
+      case SonarBase::Result::TOO_CLOSE: {
+        fnLEDs( [](auto u){ return u>=1 && u<=6; } );
+        break;
+      }
+    }
+    FastLED.show();
   }
 
   void loop() {
 
-    bool swingToLeft = false;
     if (_lastSonarResult == SonarBase::Result::OUT_OF_REACH) {
       _currentSearchPosition++;
-      swingToLeft = swing();
+      swing();
     } 
 
     auto sonarResult = _sonar.check(C::mmClose, C::mmFar, C::mmReachLimit);
@@ -62,8 +126,8 @@ public:
 
       // swing further before next move
       if (_lastSonarResult == SonarBase::Result::OUT_OF_REACH) {
-        swing(swingToLeft);
-        swing(swingToLeft);
+        swing(_swingToLeft);
+        swing(_swingToLeft);
       }
 
       if (sonarResult == SonarBase::Result::TOO_CLOSE) {
@@ -89,9 +153,12 @@ private:
 
   SONAR& _sonar;
   MOTORSET& _motors;
-  Servo& _servo;  
+  Servo& _servo;
+  CRGB* _pLeds;
   Speed _speed = 256 * 2 / 8;
   Speed _speedBack = 256 * 2 / 8;
+
+  bool _swingToLeft = false;
 
   int _currentSearchPosition = 0;
 

@@ -19,7 +19,6 @@
 
 //#include <Adafruit_NeoPixel.h>
 
-#define LED_COUNT 8
 #define LED_BRIGHTNESS 3
 
 namespace bcstem {
@@ -40,6 +39,10 @@ struct CFG : public CommonCFG {
     static constexpr uint32_t PWM_FREQUENCY = 20000;
     static constexpr uint8_t PWM_RESOLUTION = 8;
     static constexpr Speed SMOOTHING_THRESHOLD = 50;
+  };
+
+  struct LEDS {
+    static constexpr uint8_t ledCount = 8;
   };
 
   struct RemoteWalker {
@@ -182,7 +185,7 @@ public:
   ZeroCat() : 
     _randomWalker(_sonar, _motors, _servo),
     _remoteWalker(_sonar, _motors, _servo),
-    _follower(_sonar, _motors, _servo),
+    _follower(_sonar, _motors, _servo, _leds),
     //_rgbCatMode{1, PinMap::RGB_CATMODE, NEO_GRB + NEO_KHZ800},
     _catMode(REMOTE_WALKER_SPEED)
   {
@@ -202,11 +205,10 @@ public:
     rc &= _remoteWalker.setup();
     rc &= _follower.setup();
 
-    FastLED.addLeds<WS2812, PinMap::RGB_CATMODE, GRB>(_leds, LED_COUNT);
+    FastLED.addLeds<WS2812, PinMap::RGB_CATMODE, GRB>(_leds, CFG::LEDS::ledCount);
     FastLED.setBrightness(LED_BRIGHTNESS);
     FastLED.clear();
     
-    //fill_solid(_leds, LED_COUNT, CRGB::Red);
     _leds[0] = CRGB::Red;
     FastLED.show();
 
@@ -222,12 +224,14 @@ public:
     static uint32_t s_lastMillis = 0;
     static CatMode s_lastCatMode = CatMode::CAT_MODE_MAX;
 
+    constexpr uint8_t ledCount = CFG::LEDS::ledCount;
+
     uint8_t brightness = LED_BRIGHTNESS;
 
     if (!_espNowConnected) {
       s_wasConnected = false;
       FastLED.setBrightness(LED_BRIGHTNESS);
-      fill_rainbow(_leds, LED_COUNT, millis() / 20);
+      fill_rainbow(_leds, ledCount, millis() / 20);
       FastLED.show();
       return;
     }
@@ -259,7 +263,7 @@ public:
       for (uint8_t i=0;i<sf;i++) {
         _leds[i] = color;
       }
-      for (uint8_t i=sf;i<LED_COUNT;i++) {
+      for (uint8_t i=sf;i<ledCount;i++) {
         _leds[i] = CRGB::Black;
       }
       FastLED.show();
@@ -297,6 +301,13 @@ public:
         }
       }
     }
+
+    switch (_catMode) {
+      case FOLLOWER:
+        _follower.ledLoop();
+      break;
+    }
+
   }
 
   bool checkHeartbeat() {
@@ -410,12 +421,12 @@ private:
   MotorSet _motors;
   Servo _servo;
 
-  RandomWalker<CFG, Sonar,MotorSet> _randomWalker;
-  RemoteWalker<CFG, Sonar,MotorSet> _remoteWalker;
-  Follower<CFG, Sonar,MotorSet> _follower;
+  RandomWalker<CFG,Sonar,MotorSet> _randomWalker;
+  RemoteWalker<CFG,Sonar,MotorSet> _remoteWalker;
+  Follower<CFG,Sonar,MotorSet> _follower;
   CatMode _catMode; 
   //Adafruit_NeoPixel _rgbCatMode;
-  CRGB _leds[LED_COUNT];
+  CRGB _leds[CFG::LEDS::ledCount];
   bool _espNowConnected = false;
   volatile uint32_t _lastHeartbeatMillis = 0;
 
