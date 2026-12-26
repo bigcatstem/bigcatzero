@@ -4,6 +4,18 @@
 
 namespace bcstem {
 
+enum AngleMode : uint8_t {
+  Stop = 0,
+  Forward,
+  Left1,
+  Left2,
+  Left3,
+  Right1,
+  Right2,
+  Right3,
+  Backward
+};
+
 template<typename CFG, typename SONAR, typename MOTORSET>
 class RemoteWalker {
 
@@ -11,11 +23,40 @@ class RemoteWalker {
 
 public:
 
-  RemoteWalker(SONAR& sonar_, MOTORSET& motors_, Servo& servo_):
+  RemoteWalker(SONAR& sonar_, MOTORSET& motors_, Servo& servo_, CRGB* pLeds_):
     _sonar(sonar_),
     _motors(motors_),
-    _servo(servo_)
+    _servo(servo_),
+    _pLeds(pLeds_)
   {}
+
+  void moveAngleMode(Speed speed_, AngleMode angleMode_) {
+    _angleMode = angleMode_;
+
+    Speed l = speed_;
+    Speed r = speed_;
+    constexpr int16_t a = 23;
+
+    switch(angleMode_) {
+      case Forward: break;
+      case Left1:  l = speed_ / 3;  break;
+      case Left2:  l = 0;           break;
+      case Left3:  l = speed_ * -1; break;
+      case Right1: r = speed_ / 3;  break;
+      case Right2: r = 0;           break;
+      case Right3: r = speed_ * -1; break;
+      case Backward:
+        l = speed_ * -1;
+        r = speed_ * -1;
+        break;
+      case Stop:
+        l = 0;
+        r = 0;
+        break;
+    }
+
+    move(l, r);
+  }
 
   void move(Speed lSpeed_, Speed rSpeed_) {
     _motors.move(lSpeed_, rSpeed_);
@@ -48,7 +89,7 @@ public:
     }
 
     // Skip the joystick movement if newly blocked
-    bool isNewlyBlocked = checkBlockedAndBackward();
+    bool isNewlyBlocked = checkBlocked();
     if (isNewlyBlocked) {
       Serial.println("Newly blocked. Skip joystick movement");
       return;
@@ -93,7 +134,7 @@ public:
       move(o*-1, r*-1);
     }
 
-    checkBlockedAndBackward();
+    //checkBlockedAndBackward();
   }
 
   // -2048->2048
@@ -105,16 +146,19 @@ public:
     Serial.println(y_);
 
     if (x_==0 && y_==0) {
-      move(0, 0);
+      moveAngleMode(0, Stop);
       return;
     }
 
+    if (abs(x_) < C::joystickThreshold && abs(y_) < C::joystickThreshold) {
+      moveAngleMode(0, Stop);
+      return;
+    }
 
+    constexpr float pi = 3.14;
     // -256->256
     int16_t x = x_ / 8;
     int16_t y = y_ / 8;
-
-    const float pi = 3.14;
     float fy = abs(y);
     float fx = abs(x);
     float ft = 0;
@@ -123,6 +167,7 @@ public:
     } else {
       ft = pi / 2;
     }
+
     uint16_t deg = ft * 180 / pi;
 
     uint8_t q = 0;
@@ -140,80 +185,110 @@ public:
     }
 
     int32_t R = sqrt (fx*fx + fy*fy);
-    R = R * _speedFactor / 8;
 
-    int32_t l = R;
-    int32_t r = R;
+    if (_lastSonarResult == SonarResult::IN_RANGE && _speedFactor > 3) {
+      // reduce speed
+      R = R * (_speedFactor-3) / 8;
+    } else {
+      R = R * _speedFactor / 8;
+    }
+
     int16_t a = 23;
 
+    AngleMode angleMode = Stop;
     if (deg >= 360-a || deg <= a) {
-      r = 0;
+      angleMode = Right2;
     } else if (deg > a && deg < a+45) {
-      r = R / 3;
+      angleMode = Right1;
     } else if (deg >= 90-a && deg <= 90+a) {
-      ;
+      angleMode = Forward;
     } else if (deg > 90+a && deg < 90+a+45) {
-      l = R / 3;
+      angleMode = Left1;
     } else if (deg >= 180-a && deg <= 180+a) {
-      l = 0;
+      angleMode = Left2;
     } else if (deg > 180+a && deg < 180+a+45) {
-      l = R * -1;
+      angleMode = Left3;
     } else if (deg >= 270-a && deg <= 270+a) {
-      r = R * -1;
-      l = R * -1;
+      angleMode = Backward;
     } else if (deg > 270+a && deg < 270+a+45) {
-      r = R * -1;
+      angleMode = Right3;
     }
   
-    move(l, r);
+    if (_lastSonarResult == SonarResult::TOO_CLOSE && angleMode==Forward) {
+      ;
+    } else {
+      moveAngleMode(R, angleMode);
+    } 
+    bool b = checkBlocked();
 
-    //checkBlockedAndBackward();
   }
-
 
   bool setup() {
     Serial.println("RemoteWalker::setup");
     return true;
   }
 
-  bool checkBlockedAndBackward() {
-    bool isForward = _motors.leftSpeed() > 0 && _motors.rightSpeed() > 0;
-    bool isBlocked = isForward && _sonar.isBlocked();
-    if (isBlocked) {
+  void onSwitchCatMode() {
+    moveAngleMode(0, Stop);
+  }
+
+  // isNewlyBlocked
+  bool checkBlocked() {
+
+    //bool isBlocked = _sonar.isBlocked();
+
+    _lastSonarResult = _sonar.check(C::mmClose, C::mmFar, C::mmReachLimit);
+
+    if (_lastSonarResult == SonarResult::TOO_CLOSE) {
+      if (_angleMode==Forward) {
+        moveAngleMode(0, Stop);
+      }
       Serial.println("remotewalker blocked");
-      _motors.move(-75, -75);
     } 
 
-    // unblock
-    if (_wasBlocked && !isBlocked) {
-      Serial.println("remotewalker unblocked");
-      _motors.move(0, 0);
-      _wasBlocked = false;
-    }
+    return true;
 
-    bool isNewlyBlocked = isBlocked && !_wasBlocked;
-    _wasBlocked = isBlocked;
+  }
 
-    return isNewlyBlocked;
+  void ledLoop() {
+
+    auto color = getColorFromCatMode(REMOTE_WALKER);
+    constexpr auto ledCount = CFG::LEDS::ledCount;
+
+    switch(_lastSonarResult) {
+      case SonarResult::TOO_CLOSE:
+        fillColor(_pLeds, ledCount, color, [](auto u){ return u>=1 && u<=6; } );
+        break;
+      case SonarResult::IN_RANGE:
+        fillColor(_pLeds, ledCount, color, [](auto u){ return u>=2 && u<=5; } );
+        break;
+      case SonarResult::TOO_FAR:
+      case SonarResult::OUT_OF_REACH:
+        fillColor(_pLeds, ledCount, color, [](auto u){ return u==3 || u==4; } );
+        break;
+   }
+
+   FastLED.show();
   }
 
   void loop() {
-    //checkBlockedAndBackward();
+    bool b = checkBlocked();
   }
 
-  Speed getSpeedFactor() const {
-    return _speedFactor;
-  }
+  Speed getSpeedFactor() const { return _speedFactor; }
+
+  AngleMode getAngleMode() const { return _angleMode; }
 
 private:
 
   SONAR& _sonar;
   MOTORSET& _motors;
   Servo& _servo;
-
+  CRGB* _pLeds;
+  
   Speed _speedFactor = C::speedFactor;
-
-  bool _wasBlocked = false;
+  AngleMode _angleMode = Stop;
+  SonarResult _lastSonarResult = SonarResult::OUT_OF_REACH;
 
 };
 

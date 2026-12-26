@@ -125,7 +125,9 @@ public:
 
     FastLED.addLeds<WS2812, PinMap::LED_RGB, GRB>(_leds, 1);
     FastLED.setBrightness(4);
+    FastLED.clear();
     _leds[0] = CRGB::Red;
+    FastLED.setBrightness(4);
     FastLED.show();
 
     constexpr uint32_t f = 5000;

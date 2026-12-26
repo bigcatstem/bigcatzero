@@ -26,10 +26,11 @@ enum Mode : uint8_t {
 
 public:
 
-  RandomWalker(SONAR& sonar_, MOTORSET& motors_, Servo& servo_):
+  RandomWalker(SONAR& sonar_, MOTORSET& motors_, Servo& servo_, CRGB* pLeds_):
     _sonar(sonar_),
     _motors(motors_),
-    _servo(servo_)
+    _servo(servo_),
+    _pLeds(pLeds_)
   {}
 
   bool setup() {
@@ -151,6 +152,9 @@ public:
 
   }
 
+  void ledLoop() {
+  }
+
   void loop() {
     //Serial.println("Walker::loop");
 
@@ -246,6 +250,7 @@ private:
   SONAR& _sonar;
   MOTORSET& _motors;
   Servo& _servo;
+  CRGB* _pLeds;
 
   unsigned long _actionStartMs = 0;
   unsigned long _blockedStartMs = 0;

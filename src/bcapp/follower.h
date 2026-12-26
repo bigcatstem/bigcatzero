@@ -24,6 +24,10 @@ public:
     return true;
   }
 
+  void onSwitchCatMode() {
+    _switchMillis = millis();
+  }
+
   void swing(bool toLeft_) {
     Speed speedSearch = C::swingSpeed;
     uint16_t interval = C::swingInterval;
@@ -51,25 +55,20 @@ public:
 
   void ledLoop() {
 
+    // delay start
+    if (millis()-_switchMillis < C::delayStart) {
+      return;
+    }
+
     static bool s_lastSwingToLeft = false;
 
     auto color = getColorFromCatMode(FOLLOWER);
-    auto constexpr ledCount = CFG::LEDS::ledCount;
-
-
-    auto fnLEDs = [&](bool (fn)(uint8_t)){
-      for (uint8_t u=0;u<ledCount;u++) {
-        if (fn(u)) {
-          *(_pLeds + u) = color;
-        } else {
-          *(_pLeds + u) = CRGB::Black;
-        }
-      }
-    };
+    constexpr auto ledCount = CFG::LEDS::ledCount;
 
     switch (_lastSonarResult) {
-      case SonarBase::Result::OUT_OF_REACH: {
+      case SonarResult::OUT_OF_REACH: {
 
+        // Change direction
         if (_swingToLeft!=s_lastSwingToLeft) {
           for (uint8_t u=0;u<ledCount;u++) {
             if (_swingToLeft) {
@@ -89,24 +88,24 @@ public:
         }
 
         if (_swingToLeft) {
-          fnLEDs( [](auto u){ return u==6 || u==7; } );
+          fillColor(_pLeds, ledCount, color, [](auto u){ return u==6 || u==7; } );
         } else {
-          fnLEDs( [](auto u){ return u==0 || u==1; } );
+          fillColor(_pLeds, ledCount, color, [](auto u){ return u==0 || u==1; } );
         }
 
         s_lastSwingToLeft = _swingToLeft;
         break;
       }
-      case SonarBase::Result::IN_RANGE: {
-        fnLEDs( [](auto u){ return u==3 || u==4; } );
+      case SonarResult::IN_RANGE: {
+        fillColor(_pLeds, ledCount, color, [](auto u){ return u==3 || u==4; } );
         break;
       }
-      case SonarBase::Result::TOO_FAR: {
-        fnLEDs( [](auto u){ return u==2 || u==5; } );
+      case SonarResult::TOO_FAR: {
+        fillColor(_pLeds, ledCount, color, [](auto u){ return u==2 || u==5; } );
         break;
       }
-      case SonarBase::Result::TOO_CLOSE: {
-        fnLEDs( [](auto u){ return u>=1 && u<=6; } );
+      case SonarResult::TOO_CLOSE: {
+        fillColor(_pLeds, ledCount, color, [](auto u){ return u>=1 && u<=6; } );
         break;
       }
     }
@@ -115,7 +114,15 @@ public:
 
   void loop() {
 
-    if (_lastSonarResult == SonarBase::Result::OUT_OF_REACH) {
+    // delay start
+    if (millis()-_switchMillis < C::delayStart) {
+      return;
+    }
+
+    constexpr Speed speed = C::speed;
+    constexpr Speed speedBack = C::speedBack;
+    
+    if (_lastSonarResult == SonarResult::OUT_OF_REACH) {
       _currentSearchPosition++;
       swing();
     } 
@@ -125,21 +132,21 @@ public:
     if (sonarResult != _lastSonarResult) {
 
       // swing further before next move
-      if (_lastSonarResult == SonarBase::Result::OUT_OF_REACH) {
+      if (_lastSonarResult == SonarResult::OUT_OF_REACH) {
         swing(_swingToLeft);
         swing(_swingToLeft);
       }
 
-      if (sonarResult == SonarBase::Result::TOO_CLOSE) {
+      if (sonarResult == SonarResult::TOO_CLOSE) {
         Serial.println("Too close");
-        _motors.move(_speedBack*-1, _speedBack*-1);
-      } else if (sonarResult == SonarBase::Result::IN_RANGE) {
+        _motors.move(speedBack*-1, speedBack*-1);
+      } else if (sonarResult == SonarResult::IN_RANGE) {
         Serial.println("in range");
         _motors.stop();
-      } else if (sonarResult == SonarBase::Result::TOO_FAR) {
+      } else if (sonarResult == SonarResult::TOO_FAR) {
         Serial.println("Too far");
-        _motors.move(_speed, _speed);
-      } else if (sonarResult == SonarBase::Result::OUT_OF_REACH) {
+        _motors.move(speed, speed);
+      } else if (sonarResult == SonarResult::OUT_OF_REACH) {
         Serial.println("Out of reach");
         _motors.stop();
         _currentSearchPosition=3;
@@ -155,14 +162,13 @@ private:
   MOTORSET& _motors;
   Servo& _servo;
   CRGB* _pLeds;
-  Speed _speed = 256 * 2 / 8;
-  Speed _speedBack = 256 * 2 / 8;
 
   bool _swingToLeft = false;
+  uint32_t _switchMillis;
 
   int _currentSearchPosition = 0;
 
-  SonarBase::Result _lastSonarResult = SonarBase::Result::OUT_OF_REACH;
+  SonarResult _lastSonarResult = SonarResult::OUT_OF_REACH;
 
 };
 

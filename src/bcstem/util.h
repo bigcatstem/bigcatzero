@@ -9,6 +9,7 @@
 #include <Wire.h>
 #include <WiFi.h>
 #include <ESP32Servo.h>
+#include <FastLED.h>
 
 namespace bcstem {
 
@@ -121,6 +122,18 @@ public:
   static ScaledSpeed mid() { return (SCALED_LB+SCALED_UB)/2; }
 
 };
+
+// LED ////////////////////////////////////////////////////////////
+void fillColor(CRGB* pLeds_, uint8_t ledCount_, CRGB color_, bool (fn)(uint8_t)) {
+  for (uint8_t u=0;u<ledCount_;u++) {
+    if (fn(u)) {
+      *(pLeds_ + u) = color_;
+    } else {
+      *(pLeds_ + u) = CRGB::Black;
+    }
+  }
+}
+
 
 // SERIAL ///////////////////////////////////////////////////////
 

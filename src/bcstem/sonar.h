@@ -198,4 +198,6 @@ public:
 
 };
 
+using SonarResult = SonarBase::Result;
+
 } // namespace bcstem
