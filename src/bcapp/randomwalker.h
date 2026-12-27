@@ -68,8 +68,7 @@ public:
 
 
   void normalAction() {
-    if (_lastSonarResult==SonarResult::TOO_FAR) 
-    {
+    if (_lastSonarResult==SonarResult::TOO_FAR)  {
       action(ACTION_FORWARD, C::speed / 2);
     } else {
       action(ACTION_FORWARD, C::speed);
@@ -106,9 +105,9 @@ public:
       case SonarResult::OUT_OF_REACH:
         fillColor(_pLeds, ledCount, color, [](auto u){ return u==3 || u==4; } );
         break;
-   }
+    }
 
-   FastLED.show();
+    FastLED.show();
   }
 
   void loop() {
@@ -136,7 +135,7 @@ public:
       newlyBlocked = true;
     }
 
-    if (_mode==MODE_BLOCKED && (sonarResult==SonarResult::TOO_FAR || sonarResult==SonarResult::OUT_OF_REACH) {
+    if (_mode==MODE_BLOCKED && (sonarResult==SonarResult::TOO_FAR || sonarResult==SonarResult::OUT_OF_REACH)) {
       newlyUnblocked = true;
     }
 
@@ -158,7 +157,6 @@ public:
       normalAction();
       return;
     }
-
 
     if (newlyBlocked) {
       action(ACTION_STOP, 0);
