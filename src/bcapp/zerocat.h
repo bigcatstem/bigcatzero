@@ -45,6 +45,18 @@ struct CFG : public CommonCFG {
     static constexpr uint8_t ledCount = 8;
   };
 
+  struct RandomWalker {
+    static constexpr uint16_t mmClose      = 300;
+    static constexpr uint16_t mmFar        = 500;
+    static constexpr uint16_t mmReachLimit = 600;
+    static constexpr Speed speed = 256 * 4 / 8;
+    static constexpr Speed speedBack = 256 * 2 / 8;
+    static constexpr Speed speedRotate = 256 * 3 / 8;
+    static constexpr int swingInterval = 50;
+    static constexpr uint32_t delayStart = 1500;
+
+  };
+
   struct RemoteWalker {
     static constexpr uint16_t mmClose      = 300;
     static constexpr uint16_t mmFar        = 500;
@@ -59,7 +71,7 @@ struct CFG : public CommonCFG {
     static constexpr uint16_t mmReachLimit = 600;
     static constexpr Speed speed = 256 * 2 / 8;
     static constexpr Speed speedBack = 256 * 2 / 8;
-    static constexpr Speed swingSpeed = 256 * 5 / 16;
+    static constexpr Speed speedRotate = 256 * 5 / 16;
     static constexpr int swingInterval = 50;
     static constexpr uint32_t delayStart = 1500;
   };
@@ -192,7 +204,6 @@ public:
     _randomWalker(_sonar, _motors, _servo, _leds),
     _remoteWalker(_sonar, _motors, _servo, _leds),
     _follower(_sonar, _motors, _servo, _leds),
-    //_rgbCatMode{1, PinMap::RGB_CATMODE, NEO_GRB + NEO_KHZ800},
     _catMode(REMOTE_WALKER_SPEED)
   {
   }
@@ -406,19 +417,15 @@ public:
 
           switch(_catMode) {
             case RANDOM_WALKER:
+              _randomWalker.onSwitchCatMode();
+              //_randomWalker.normalAction();
               break;
             case FOLLOWER:
               _follower.onSwitchCatMode();
               break;
             case REMOTE_WALKER:
               _remoteWalker.onSwitchCatMode();
-            
-          }
-
-          if (_catMode==RANDOM_WALKER) {
-            _randomWalker.normalAction();
-          } else {
-            _motors.stop();
+              break;
           }
         }
 
@@ -448,7 +455,6 @@ private:
   RemoteWalker<CFG,Sonar,MotorSet> _remoteWalker;
   Follower<CFG,Sonar,MotorSet> _follower;
   CatMode _catMode; 
-  //Adafruit_NeoPixel _rgbCatMode;
   CRGB _leds[CFG::LEDS::ledCount];
   bool _espNowConnected = false;
   volatile uint32_t _lastHeartbeatMillis = 0;

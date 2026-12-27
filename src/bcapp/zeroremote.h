@@ -279,18 +279,30 @@ public:
 
       Serial.println("Button pushed, change mode");
       _catMode = static_cast<CatMode>((_catMode + 1) % CatMode::CAT_MODE_MAX);
-      if (_catMode==CatMode::RANDOM_WALKER) {
-        _catMode = static_cast<CatMode>(_catMode + 1);
-      }
+      //if (_catMode==CatMode::RANDOM_WALKER) {
+      //  _catMode = static_cast<CatMode>(_catMode + 1);
+      //}
 
       sendJoystickEvent(_lastXY.x, _lastXY.y);
     }
 
     int16_t x = xy.x;
     int16_t y = xy.y;
+
+    int16_t ax = abs(x);
+    int16_t ay = abs(y);
+
+    // Jump to Remote walker
+    if (_catMode==RANDOM_WALKER || _catMode==FOLLOWER) {
+      if (ax > 2000 || ay > 2000) {
+        _catMode = REMOTE_WALKER;
+        sendJoystickEvent(_lastXY.x, _lastXY.y);
+        return;
+      }
+    }
     
     float pi = 3.14;
-    float a = atan(abs(y)/abs(x));
+    float a = atan(ay/ax);
     if (x>=0 && y>=0) {
       a = a;
     }  else if (x<0 && y>=0) {
@@ -318,7 +330,7 @@ public:
     //Serial.println(b);
 
     // Special case for center
-    if (abs(x) < _xTolerance && abs(y) < _yTolerance) {
+    if (ax < _xTolerance && ay < _yTolerance) {
       if (!_lastAtCenter || _lastCounter++ > 1000) {
         _lastCounter = 0;
         sendCenter();

@@ -9,6 +9,8 @@ namespace bcstem {
 template<typename CFG, typename SONAR, typename MOTORSET>
 class RandomWalker {
 
+  using C = typename CFG::RandomWalker;
+
 enum Action : uint8_t {
   ACTION_FORWARD = 0,
   ACTION_RIGHT,
@@ -21,7 +23,8 @@ enum Action : uint8_t {
 
 enum Mode : uint8_t {
   MODE_NORMAL,
-  MODE_BLOCKED
+  MODE_BLOCKED,
+  MODE_BLOCKED_SCAN
 };
 
 public:
@@ -44,25 +47,16 @@ public:
     return true;
   }
 
-  void nextRandomAction() {
-    int newAction = random(ACTION_FORWARD, ACTION_LEFT+1);
-    if (newAction!=_action) {
-      action(newAction);
-    }
+  void onSwitchCatMode() {
+    _switchModeMillis = millis();
   }
 
-  void actionWithDelay(int action_)
-  {
-    action(action_);
-    delay(minSteps[action_]);
-  }
-
-  void action(int action_) {
+  void action(Action action_, Speed speed_) {
     switch(action_) {
-      case ACTION_FORWARD: _motors.forward(); break;
-      case ACTION_RIGHT:   _motors.rotateRight(); break;
-      case ACTION_LEFT:    _motors.rotateLeft(); break;
-      case ACTION_BACK:    _motors.backward(); break;
+      case ACTION_FORWARD: _motors.forward(speed_); break;
+      case ACTION_RIGHT:   _motors.rotateRight(speed_); break;
+      case ACTION_LEFT:    _motors.rotateLeft(speed_); break;
+      case ACTION_BACK:    _motors.backward(speed_); break;
       //case ACTION_BACK_SMALL:    _motors.backward(); break;
       case ACTION_STOP:    _motors.stop(); break;
       default:             _motors.stop();
@@ -74,88 +68,56 @@ public:
 
 
   void normalAction() {
-    //Serial.println(_cnt);
-    unsigned long currentMillis = millis();
-    //Serial.print(currentMillis); Serial.print(' ');
-    //Serial.print(_actionStartMs); Serial.print(' ');
-    //Serial.println(_duration); 
-    if (currentMillis - _actionStartMs > _duration) {
-      //Serial.println(_cnt);
-      //Serial.println("nextRandomAction");
-      nextRandomAction();
-
-      //Serial.println(blocked);
-      //Serial.println(_cnt);
-      //Serial.println("return2");
-      return;
+    if (_lastSonarResult==SonarResult::TOO_FAR) 
+    {
+      action(ACTION_FORWARD, C::speed / 2);
+    } else {
+      action(ACTION_FORWARD, C::speed);
     }
-    //Serial.println("return");
+
     return;
   }
 
-  void actionIfTooClose(bool needScan_) {
-    int mm = _sonar.ping();
-
-    if (mm < 50) {
-      actionWithDelay(ACTION_BACK);
-    }
-
-    if (needScan_) {
-      _resolveDirection = blockedScan();
-    }
-
-  }
 
   // return action
-  int blockedScan() {
-
-    _servo.write(0);
-    delay(200);
-    const int N = 9;
-    int scan[N];
-    for (int i=0;i<N;i=i+1) {
-      int a = i*180/N;
-      if (i==N-1) { a = 179; }
-      a = a<179? a:179;
-      _servo.write(a);
-      scan[i] = _sonar.ping();
-    }
-    delay(100);
-    _servo.write(90);
-
-    int bestDir = -1;
-    int right = 0;
-    int left = 0;
-    int front = 0;
-    for (int i=0;i<N;i=i+1) {
-      if (i<(N-1)/2) {
-        right += scan[i];
-      } else if (i>(N-1)/2) {
-        left += scan[i];
-      } else {
-        front = scan[i];
-      }
-    }
-
-    right = right / ((N-1)/2);
-    left = left / ((N-1)/2);
-
-    if (right > left && right > front) {
-      return ACTION_RIGHT;
-    }
-    if (left > right && left > front) {
-      return ACTION_LEFT;
-    }
-
-    //return ACTION_FORWARD;
-    return ACTION_LEFT;
-
+  void blockedScan() {
+    _motors.rotate(_rotateToLeft, C::speedRotate);
+    delay(C::swingInterval);
   }
 
   void ledLoop() {
+
+    // delay start
+    if (millis()-_switchModeMillis < C::delayStart) {
+      return;
+    }
+
+    auto color = getColorFromCatMode(RANDOM_WALKER);
+    constexpr auto ledCount = CFG::LEDS::ledCount;
+
+    switch(_lastSonarResult) {
+      case SonarResult::TOO_CLOSE:
+        fillColor(_pLeds, ledCount, color, [](auto u){ return u>=1 && u<=6; } );
+        break;
+      case SonarResult::IN_RANGE:
+        fillColor(_pLeds, ledCount, color, [](auto u){ return u>=2 && u<=5; } );
+        break;
+      case SonarResult::TOO_FAR:
+      case SonarResult::OUT_OF_REACH:
+        fillColor(_pLeds, ledCount, color, [](auto u){ return u==3 || u==4; } );
+        break;
+   }
+
+   FastLED.show();
   }
 
   void loop() {
+
+    // delay start
+    if (millis()-_switchModeMillis < C::delayStart) {
+      return;
+    }
+
     //Serial.println("Walker::loop");
 
     //_cnt++;
@@ -164,84 +126,63 @@ public:
     //Serial.println(dCm);
     //Serial.println(_action);
 
-    bool blocked = _sonar.isBlocked();
-    //Serial.println(blocked);
+    auto sonarResult = _sonar.check(C::mmClose, C::mmFar, C::mmReachLimit);
+    _lastSonarResult = sonarResult;
 
-    if (blocked && _mode!=MODE_BLOCKED) { // New blocked
+    bool newlyBlocked = false;
+    bool newlyUnblocked = false;
 
-      Serial.println("New blocked ");
-      action(ACTION_STOP);
+    if (_mode==MODE_NORMAL && sonarResult==SonarResult::TOO_CLOSE) {
+      newlyBlocked = true;
+    }
 
-      _resolveDirection = blockedScan();
-      _blockedStartMs = millis();
+    if (_mode==MODE_BLOCKED && (sonarResult==SonarResult::TOO_FAR || sonarResult==SonarResult::OUT_OF_REACH) {
+      newlyUnblocked = true;
+    }
 
-      //Serial.print(_cnt);
-      //Serial.println(blocked);
+    if (sonarResult==SonarResult::TOO_FAR || sonarResult==SonarResult::OUT_OF_REACH) {
+      _mode = MODE_NORMAL;
+    }
 
-      //Serial.println(dCm);
-      //if (!_sonar.isBlocked()) {
-      //  Serial.println("False alarm");
-      //  return;
-      //}
-
-      //action(ACTION_STOP);
-      //::delay(200);
+    if (sonarResult==SonarResult::TOO_CLOSE) {
       _mode = MODE_BLOCKED;
+    }
 
-      actionIfTooClose(false);
-
-      //if (scanDir!=ACTION_LEFT && scanDir!=ACTION_RIGHT)
-      //if (_resolveDirection==0) {
-      actionWithDelay(_resolveDirection);
-      //} else {
-        //action(ACTION_RIGHT);
-        //delay(500);
-      //}
+    if (newlyUnblocked) {
+      action(ACTION_STOP, 0);
+      delay(250);
       return;
     }
 
-    bool isFree = _sonar.isFree();
-
-    //if (!blocked && _mode==MODE_BLOCKED) { // Unblock
-    if (isFree && _mode==MODE_BLOCKED) {
-
-      _mode = MODE_NORMAL;
-      int mm = _sonar.ping();
-
-      if (mm > 300) {
-        action(ACTION_FORWARD);
-      } else {
-        nextRandomAction();
-      }
-
-      //action(ACTION_FORWARD);
-      return ;
-    }
-
-    if (!blocked && _mode==MODE_NORMAL) { // Normal
+    if (_mode==MODE_NORMAL) {
       normalAction();
       return;
     }
 
-    if (blocked && _mode==MODE_BLOCKED) { // Old block
-      Serial.println("Old block");
 
-
-      if (millis() - _blockedStartMs > 2000) {
-        Serial.println("Old block 2");
-        //action(ACTION_STOP);
-        //delay(200);
-        //action(ACTION_BACK);
-        //delay(500);
-        actionIfTooClose(true);
-        actionWithDelay(_resolveDirection);
-      } else {
-        actionIfTooClose(false);
-      }
+    if (newlyBlocked) {
+      action(ACTION_STOP, 0);
+      action(ACTION_BACK, C::speedBack);
+      _rotateToLeft = (rand()%2==0);
+      _blockedStartMs = millis();
       return;
     }
 
-    //Serial.println(_action);
+    if (_mode==MODE_BLOCKED) {
+      if (millis() - _blockedStartMs < 100 && _blockedStartMs!=0) {
+        action(ACTION_BACK, C::speedBack);
+        return;
+      }
+      if (millis() - _blockedStartMs < 200 && _blockedStartMs!=0) {
+        action(ACTION_STOP, 0);
+        return;
+      }
+
+      if (millis() - _blockedStartMs > 10000 && _blockedStartMs!=0) {
+        return;
+      }
+      blockedScan();
+    }
 
   }
 
@@ -252,13 +193,17 @@ private:
   Servo& _servo;
   CRGB* _pLeds;
 
+  uint32_t _switchModeMillis;
+
   unsigned long _actionStartMs = 0;
   unsigned long _blockedStartMs = 0;
   int _action = ACTION_STOP;
   int _mode = MODE_NORMAL;
   int _duration = 0;
-  int _resolveDirection = 0;
+  bool _rotateToLeft = false;
   int minSteps[ACTION_MAX];
+
+  SonarResult _lastSonarResult = SonarResult::OUT_OF_REACH;
 
 };
 

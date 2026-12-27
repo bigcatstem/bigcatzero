@@ -112,12 +112,21 @@ public:
     moveAnalogRight(0);
   }
 
+  void rotate(bool toLeft_, Speed speed_) {
 
-  void move(Speed lSpeed_, Speed rSpeed_) {
-    moveAnalog(lSpeed_, rSpeed_);
+    Speed r=speed_;
+    Speed l=speed_;
+
+    if (toLeft_) {
+      l *= -1;
+    } else {
+      r *= -1;
+    }
+
+    move(l, r);
   }
 
-  void moveAnalog(Speed lSpeed_, Speed rSpeed_) {
+  void move(Speed lSpeed_, Speed rSpeed_) {
     _targetLeftSpeed = lSpeed_;
     _targetRightSpeed = rSpeed_;
     moveAnalogSmooth();
@@ -138,7 +147,7 @@ public:
     {
       l = 0;
       r = 0;
-      Serial.print("MotorSet6612T::moveAnalog protection: ");
+      Serial.print("MotorSet6612T::move protection: ");
       Serial.print(_targetLeftSpeed);
       Serial.print(",");
       Serial.println(_targetRightSpeed);
@@ -159,10 +168,10 @@ public:
     }
   }
 
-  void forward()     { moveAnalog(_defaultSpeed,    _defaultSpeed); }
-  void backward()    { moveAnalog(_defaultSpeed*-1, _defaultSpeed*-1); }
-  void rotateLeft()  { moveAnalog(_defaultSpeed*-1, _defaultSpeed); }
-  void rotateRight() { moveAnalog(_defaultSpeed,    _defaultSpeed*-1); }
+  void forward(Speed speed_)     { move(speed_,    speed_); }
+  void backward(Speed speed_)    { move(speed_*-1, speed_*-1); }
+  void rotateLeft(Speed speed_)  { move(speed_*-1, speed_); }
+  void rotateRight(Speed speed_) { move(speed_,    speed_*-1); }
 
 protected:
   void moveAnalogLeft(Speed speed_) {
@@ -247,7 +256,7 @@ public:
   }
 
   // l/r: -255 to 255
-  void moveAnalog(int l_, int r_) {
+  void move(int l_, int r_) {
     moveAnalogSingle(FL1, FL2, l_);
     moveAnalogSingle(FR1, FR2, r_);
   }

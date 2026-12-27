@@ -25,23 +25,12 @@ public:
   }
 
   void onSwitchCatMode() {
-    _switchMillis = millis();
+    _switchModeMillis = millis();
   }
 
   void swing(bool toLeft_) {
-    Speed speedSearch = C::swingSpeed;
-    uint16_t interval = C::swingInterval;
-    Speed r=speedSearch;
-    Speed l=speedSearch;
-
-    if (toLeft_) {
-      r = speedSearch * -1;
-    } else {
-      l = speedSearch * -1;
-    }
-
-    _motors.move(l, r);
-    delay(interval);    
+    _motors.rotate(toLeft_, C::speedRotate);
+    delay(C::swingInterval);    
   }
 
   void swing() {
@@ -56,7 +45,7 @@ public:
   void ledLoop() {
 
     // delay start
-    if (millis()-_switchMillis < C::delayStart) {
+    if (millis()-_switchModeMillis < C::delayStart) {
       return;
     }
 
@@ -115,7 +104,7 @@ public:
   void loop() {
 
     // delay start
-    if (millis()-_switchMillis < C::delayStart) {
+    if (millis()-_switchModeMillis < C::delayStart) {
       return;
     }
 
@@ -164,7 +153,7 @@ private:
   CRGB* _pLeds;
 
   bool _swingToLeft = false;
-  uint32_t _switchMillis;
+  uint32_t _switchModeMillis;
 
   int _currentSearchPosition = 0;
 

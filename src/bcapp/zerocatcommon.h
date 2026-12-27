@@ -9,10 +9,10 @@ struct CommonCFG {
 };
 
 enum CatMode : uint8_t {
-  RANDOM_WALKER = 0,
-  REMOTE_WALKER_SPEED,
+  REMOTE_WALKER_SPEED = 0,
   REMOTE_WALKER,
   FOLLOWER,
+  RANDOM_WALKER,
   CAT_MODE_MAX
 };
 
