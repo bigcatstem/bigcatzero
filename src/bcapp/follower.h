@@ -60,7 +60,7 @@ public:
         // Change direction
         if (_swingToLeft!=s_lastSwingToLeft) {
           for (uint8_t u=0;u<ledCount;u++) {
-            if (_swingToLeft) {
+            if (!_swingToLeft) {
               *(_pLeds + u) = color;
               if (u!=0) {
                 *(_pLeds + (u-1)) = CRGB::Black;
@@ -76,7 +76,7 @@ public:
           }
         }
 
-        if (_swingToLeft) {
+        if (!_swingToLeft) {
           fillColor(_pLeds, ledCount, color, [](auto u){ return u==6 || u==7; } );
         } else {
           fillColor(_pLeds, ledCount, color, [](auto u){ return u==0 || u==1; } );
@@ -123,7 +123,7 @@ public:
       // swing further before next move
       if (_lastSonarResult == SonarResult::OUT_OF_REACH) {
         swing(_swingToLeft);
-        swing(_swingToLeft);
+        //swing(_swingToLeft);
       }
 
       if (sonarResult == SonarResult::TOO_CLOSE) {

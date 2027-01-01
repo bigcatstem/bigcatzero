@@ -14,7 +14,7 @@
 namespace bcstem {
 
 // define ////////////////////////////////////////////////////////
-using PIN = uint8_t;
+//using PIN = uint8_t;
 
 
 // Data ////////////////////////////////////////////////////////
@@ -25,7 +25,7 @@ struct XY16 {
 
   XY16() = default;
 
-  XY16(int16_t x_, int y_) : x(x_), y(y_) {}
+  XY16(int16_t x_, int16_t y_) : x(x_), y(y_) {}
 
   XY16(int x_, int y_) :
     x(static_cast<int16_t>(x_)), y(static_cast<int16_t>(y_))

@@ -124,7 +124,7 @@ public:
     Serial.println("ZeroRemote::setup()");
 
     FastLED.addLeds<WS2812, PinMap::LED_RGB, GRB>(_leds, 1);
-    FastLED.setBrightness(4);
+    FastLED.setBrightness(5);
     FastLED.clear();
     _leds[0] = CRGB::Red;
     FastLED.setBrightness(4);
@@ -156,7 +156,7 @@ public:
   }
 
   template<typename EVENT>
-  bool sendEvent(EVENT e_) {
+  bool sendEvent(const EVENT e_) {
     // Send message via ESP-NOW
     esp_err_t result = esp_now_send(espNowTargetAddr, (uint8_t *) &e_, sizeof(e_));
     
@@ -166,7 +166,7 @@ public:
       return false;
     }
     return true;
-  }    
+  }
 
   void sendJoystickEvent(int16_t x_, int16_t y_) {
     JoystickEvent e {x_, y_, _catMode};
@@ -184,11 +184,20 @@ public:
       Serial.println(result);
     }
     */
+
+    if (_catMode==REMOTE_WALKER_SPEED) 
+    {
+      static uint32_t s_last = 0;
+      if (millis() - s_last < 100) { return; }
+      s_last = millis();
+    }
+
     if (sendEvent(e)) {
       e.println();
       _lastXY.x = x_;
       _lastXY.y = y_;
     }
+
   }
 
   static constexpr int16_t ANALOG_MAX = 4096;
@@ -269,6 +278,8 @@ public:
 
   void loop() {
 
+    static uint32_t s_lastSendTime = 0;
+
     _button.loop();
 
     heartbeating();
@@ -301,6 +312,7 @@ public:
       }
     }
     
+
     float pi = 3.14;
     float a = atan(ay/ax);
     if (x>=0 && y>=0) {
@@ -331,30 +343,23 @@ public:
 
     // Special case for center
     if (ax < _xTolerance && ay < _yTolerance) {
-      if (!_lastAtCenter || _lastCounter++ > 1000) {
-        _lastCounter = 0;
+      if (!_lastAtCenter || millis()-s_lastSendTime > 200 || s_lastSendTime==0) {
         sendCenter();
+        s_lastSendTime = millis();
       }
       //delay(5);
       return;
     }
 
     if (delta(_lastXY.x, x) < _xTolerance && delta(_lastXY.y, y) < _yTolerance ) {
+      static uint16_t s_lastCounter = 0;
       //Serial.print("."); // Filter out noise
-      if (_lastCounter++ > 1000) {
-        _lastCounter = 0;
+      if (s_lastCounter++ > 1000) {
+        s_lastCounter = 0;
       } else {
-        //delay(5);
         return;
       }
     }
-
-    static uint32_t s_lastSendTime = 0;
-
-    if (millis()-s_lastSendTime < 200) {
-      return;
-    }
-    s_lastSendTime = millis();
 
     sendJoystickEvent(x, y);
     _lastAtCenter = false;
@@ -410,7 +415,6 @@ private:
   int16_t _yCenter;
   int16_t _xTolerance;
   int16_t _yTolerance;
-  int _lastCounter = 0;
   bool _wasButtonPushed = false;
   CatMode _catMode = REMOTE_WALKER_SPEED;
   uint16_t _espNowSeq = 0;

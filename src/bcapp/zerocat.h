@@ -67,7 +67,7 @@ struct CFG : public CommonCFG {
 
   struct Follower {
     static constexpr uint16_t mmClose      = 200;
-    static constexpr uint16_t mmFar        = 300;
+    static constexpr uint16_t mmFar        = 350;
     static constexpr uint16_t mmReachLimit = 600;
     static constexpr Speed speed = 256 * 2 / 8;
     static constexpr Speed speedBack = 256 * 2 / 8;
@@ -103,24 +103,24 @@ class ZeroCat {
     D23 YELLOW    SERVO
   */
 
-    static const uint8_t FL2 = 2;        // L-IN2 YELLOW  4->2 Green
-    static const uint8_t FL1 = 4;        // L-IN1 GREEN   2->15->4 BLUE  
-    static const uint8_t MotorL1 = FL1;
-    static const uint8_t MotorL2 = FL2;
+    static const PIN FL2 = 2;        // L-IN2 YELLOW  4->2 Green
+    static const PIN FL1 = 4;        // L-IN1 GREEN   2->15->4 BLUE  
+    static const PIN MotorL1 = FL1;
+    static const PIN MotorL2 = FL2;
     //static const int BL1 = 22;       // L-IN3 PURPLE
     //static const int BL2 = 21;       // L-IN4 GREY
     //static const int FR1 = 18;       // R-IN2 BLACK
     //static const int FR2 = 19;       // R-IN1 WHITE
-    static const uint8_t BR1 = 16;       // R-IN4 ORANGE
-    static const uint8_t BR2 = 17;       // R-IN3 RED
-    static const uint8_t MotorR1 = BR1;
-    static const uint8_t MotorR2 = BR2;
-    static const uint8_t ECHO = 15; // BLUE       //       YELLOW     15->4->15
-    static const uint8_t TRIG = 19; // WHITE //23;      //       YELLOW
-    static const uint8_t SERVO = 15; //23; // YELLOW //21;     // GREY
-    static const uint8_t SDA   = MCU::SDA; // 21;  // GREY 
-    static const uint8_t SLC   = MCU::SLC; // 22;  // PURPLE
-    static const uint8_t RGB_CATMODE = 23;
+    static const PIN BR1 = 16;       // R-IN4 ORANGE
+    static const PIN BR2 = 17;       // R-IN3 RED
+    static const PIN MotorR1 = BR1;
+    static const PIN MotorR2 = BR2;
+    static const PIN ECHO = 15; // BLUE       //       YELLOW     15->4->15
+    static const PIN TRIG = 19; // WHITE //23;      //       YELLOW
+    static const PIN SERVO = 15; //23; // YELLOW //21;     // GREY
+    static const PIN SDA   = MCU::SDA; // 21;  // GREY 
+    static const PIN SLC   = MCU::SLC; // 22;  // PURPLE
+    static const PIN RGB_CATMODE = 18; //23;
 
     // MAC Address: b0:cb:d8:c6:52:04
   };
@@ -146,21 +146,25 @@ class ZeroCat {
     D23 YELLOW    SERVO
   */
 
-    static const uint8_t MotorL1   = 32;
-    static const uint8_t MotorL2   = 33;
-    static const uint8_t MotorLPWM = 25;
-    static const uint8_t MotorR1   = 12;
-    static const uint8_t MotorR2   = 14;
-    static const uint8_t MotorRPWM = 27;
-    static const uint8_t ECHO = 15; //
-    static const uint8_t TRIG = 19; //
-    static const uint8_t SERVO = 15; // 23; //
-    static const uint8_t SDA   = MCU::SDA; // 21;  // GREY 
-    static const uint8_t SLC   = MCU::SLC; // 22;  // PURPLE
-    static const uint8_t RGB_CATMODE = 23;
+    static const PIN MotorL1   = 32;
+    static const PIN MotorL2   = 33;
+    static const PIN MotorLPWM = 25;
+    static const PIN MotorR1   = 12;
+    static const PIN MotorR2   = 14;
+    static const PIN MotorRPWM = 27;
+    static const PIN ECHO = 15; //
+    static const PIN TRIG = 19; //
+    static const PIN SERVO = 15; // 23; //
+    static const PIN SDA   = MCU::SDA; // 21;  // GREY 
+    static const PIN SLC   = MCU::SLC; // 22;  // PURPLE
+    static const PIN RGB_CATMODE = 18;
     // MAC Address: 20:50:0d:33:af:c0
     // MAC Address: b0:cb:d8:c6:52:04 broken
     //{0x20, 0x50, 0x0d, 0x33, 0xf3, 0x10}
+    struct DualSonar {
+      static const PIN XSHUT_L = 23;
+      static const PIN XSHUT_R = 4;
+    };
   };
 
 public:
@@ -177,7 +181,8 @@ public:
 
   //using Sonar = SonarT<PinMap::ECHO, PinMap::TRIG>;
   //using Sonar = Sonar6180;
-  using Sonar = Sonar53L0<CFG>;
+  using Sonar = DualSonar53L0<CFG, PinMap::DualSonar>;
+  //using Sonar = Sonar53L0<CFG>;
  
   /*
   using MotorSet = MotorSet8833T<
@@ -217,7 +222,7 @@ public:
     _servo.attach(PinMap::SERVO);
     _servo.write(90);
     rc &= _motors.setup();
-    rc &= _sonar.setup(CFG::Sonar::Sensitivity, CFG::Sonar::mmLimit);
+    rc &= _sonar.setup();
     rc &= _randomWalker.setup();
     rc &= _remoteWalker.setup();
     rc &= _follower.setup();
@@ -399,15 +404,13 @@ public:
 
     if (len_ >= sizeof(EventBase)) {
       const EventBase* pBaseEvent = reinterpret_cast<const EventBase*>(espNowReceivedBuffer_);
-      if (pBaseEvent->type==EVENT_HEARTBEAT) {
+      if (pBaseEvent->type==EVENT_HEARTBEAT || pBaseEvent->type==EVENT_JOYSTICK) {
         _lastHeartbeatMillis = millis();
         _espNowConnected = true;
       }
 
       if (pBaseEvent->type==EVENT_JOYSTICK && len_ >= sizeof(JoystickEvent)) {
         const JoystickEvent* pEvent = reinterpret_cast<const JoystickEvent*>(espNowReceivedBuffer_); // -2048 to 2048
-        //memcpy(&xy, incomingData, sizeof(xy));
-
         //Serial.print("processEspNowPacket ");
         //pEvent->println();
 
@@ -418,7 +421,6 @@ public:
           switch(_catMode) {
             case RANDOM_WALKER:
               _randomWalker.onSwitchCatMode();
-              //_randomWalker.normalAction();
               break;
             case FOLLOWER:
               _follower.onSwitchCatMode();
@@ -430,7 +432,7 @@ public:
         }
 
         switch(_catMode) {
-          case RANDOM_WALKER:
+          //case RANDOM_WALKER:
           case REMOTE_WALKER:
             _remoteWalker.onJoystickEvent(pEvent->x, pEvent->y);
           break;

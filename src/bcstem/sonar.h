@@ -12,10 +12,10 @@ public:
 
   static const int TIMEOUT=-1;
 
-  bool setup(int sensitivity_, int mmLimit_) {
+  bool setup() {
     Serial.println("SonarBase::setup");
-    _sensitivity = sensitivity_;
-    _mmLimit = mmLimit_;
+    //_sensitivity = sensitivity_;
+    //_mmLimit = mmLimit_;
 
     return true;
   }
@@ -38,6 +38,7 @@ public:
     return Result::IN_RANGE;
   }
 
+  /*
   bool isBlocked() {
     for (int i=0;i<_sensitivity;i++)
     {
@@ -55,24 +56,129 @@ public:
   bool isBlockedOnce() {
     int mm = ping();
     if (mm==TIMEOUT) { return false; }
-    //auto s = std::format("{} {} {}",dCM, _mmLimit, dCM < _mmLimit);
-    //Serial.println(s.c_str());
     return mm < _mmLimit;
   }
+  */
 
 protected:
-  int _sensitivity;
-  int _mmLimit;
+  //int _sensitivity;
+  //int _mmLimit;
+};
+
+template <typename CFG, typename PINS>
+class DualSonar53L0 : public SonarBase {
+
+public:
+  bool setup() {
+    Serial.println("DualSonar53L0::setup");
+    bool rc = true;
+    //Wire.begin(SDA, SLC);
+
+    if constexpr (!CFG::Sonar::enable) {
+      return true;
+    }
+
+    rc &= SonarBase::setup();
+
+    pinMode(PINS::XSHUT_L, OUTPUT);
+    pinMode(PINS::XSHUT_R, OUTPUT);
+
+    // shutdown for setup
+    digitalWrite(PINS::XSHUT_L, LOW);
+    digitalWrite(PINS::XSHUT_R, LOW);
+    delay(20);
+
+    pinMode(PINS::XSHUT_L, INPUT);
+    delay(10);
+    if (!_l.init()) {
+      rc = false;
+      Serial.println("DualSonar53L0::setup left init failed");
+      GlobalObject::failSetup();
+    }
+    _l.setAddress(0x31);
+
+    if(!bcstem::testI2CAddress(0x31)) {
+      rc = false;
+      Serial.println("DualSonar53L0::setup left testI2CAddress failed");
+      GlobalObject::failSetup();
+    }
+    uint16_t mml =  _l.readRangeSingleMillimeters();
+    Serial.print("_l.readRangeSingleMillimeters ");
+    Serial.println(mml);
+
+    pinMode(PINS::XSHUT_R, INPUT);
+    delay(10);
+    if (!_r.init()) {
+      rc = false;
+      Serial.println("DualSonar53L0::setup right init failed");
+      GlobalObject::failSetup();
+    }
+    _r.setAddress(0x30);
+
+    if(!bcstem::testI2CAddress(0x30)) {
+      rc = false;
+      Serial.println("DualSonar53L0::setup right testI2CAddress failed");
+      GlobalObject::failSetup();
+    }
+    uint16_t mmr =  _r.readRangeSingleMillimeters();
+    Serial.print("_r.readRangeSingleMillimeters ");
+    Serial.println(mmr);
+
+    Serial.println("DualSonar53L0::setup done");
+    return rc;
+  }  
+
+  // return TIMEOUT if timeout
+  // return distance in mm
+  int ping() {
+    //Serial.println("DualSonar53L0::ping");
+
+    if constexpr (!CFG::Sonar::enable) {
+      return TIMEOUT;
+    }
+
+    uint16_t mml =  _l.readRangeSingleMillimeters();
+    bool lTimeOut = false;
+    if (_l.timeoutOccurred() ) { 
+      lTimeOut = true;
+    }
+
+    uint16_t mmr =  _r.readRangeSingleMillimeters();
+
+    //Serial.print("mm=");
+    //Serial.print(mml);
+    //Serial.print(" ");
+    //Serial.println(mmr);
+
+    if (lTimeOut) { 
+      if (_r.timeoutOccurred()) {
+        return TIMEOUT; 
+      } else {
+        return mmr;
+      }
+    } else {
+      if (_r.timeoutOccurred()) {
+        return mml; 
+      } else {
+        return mmr>mml? mml : mmr;
+      }
+    }
+  }
+
+private:
+  VL53L0X _l;
+  VL53L0X _r;
+
 };
 
 template <typename CFG>
 class Sonar53L0 : public SonarBase {
 
 public: 
-  bool setup(int sensitivity_, int mmLimit_) {
+  bool setup() {
     Serial.println("Sonar53L0::setup");
     bool rc = true;
-    rc &= SonarBase::setup(sensitivity_, mmLimit_);
+    rc &= SonarBase::setup();
     //Wire.begin(SDA, SLC);
 
     if constexpr (CFG::Sonar::enable) {
@@ -102,7 +208,7 @@ public:
       return TIMEOUT;
     }
 
-    int mm =  _53L0.readRangeSingleMillimeters();
+    uint16_t mm =  _53L0.readRangeSingleMillimeters();
 
     if (_53L0.timeoutOccurred()) { 
 //Serial.println("Sonar53L0::ping TIMNEOUT");
@@ -159,13 +265,13 @@ class SonarT : public SonarBase {
 
 public:
 
-  bool setup(int sensitivity_, int mmLimit_) {
+  bool setup() {
     Serial.println("SonarT::setup ");
     Serial.print("ECHO:");
     Serial.print(ECHO);
     Serial.print(" TRIG:");
     Serial.println(TRIG);
-    bool rc = SonarBase::setup(sensitivity_, mmLimit_);
+    bool rc = SonarBase::setup();
 
     pinMode(ECHO, INPUT);
     pinMode(TRIG, OUTPUT);

@@ -10,9 +10,11 @@ enum AngleMode : uint8_t {
   Left1,
   Left2,
   Left3,
+  Left4,
   Right1,
   Right2,
   Right3,
+  Right4,
   Backward
 };
 
@@ -30,20 +32,28 @@ public:
     _pLeds(pLeds_)
   {}
 
-  void moveAngleMode(Speed speed_, AngleMode angleMode_) {
+  void moveAngleMode(AngleMode angleMode_, Speed speed_=0, uint16_t angle_=0) {
     _angleMode = angleMode_;
 
     Speed l = speed_;
     Speed r = speed_;
-    constexpr int16_t a = 23;
+    constexpr float pi = 3.14;
 
     switch(angleMode_) {
       case Forward: break;
-      case Left1:  l = speed_ / 3;  break;
+      case Left1:  {
+        r = speed_ * 4 / 3;
+        l = r * cos((angle_-10)*pi/180);
+        break;
+      }
+      case Right1: { 
+        l = speed_ * 4 / 3;
+        r = l * cos((angle_+10)*pi/180);  
+        break;
+      }
       case Left2:  l = 0;           break;
-      case Left3:  l = speed_ * -1; break;
-      case Right1: r = speed_ / 3;  break;
       case Right2: r = 0;           break;
+      case Left3:  l = speed_ * -1; break;
       case Right3: r = speed_ * -1; break;
       case Backward:
         l = speed_ * -1;
@@ -146,12 +156,12 @@ public:
     Serial.println(y_);
 
     if (x_==0 && y_==0) {
-      moveAngleMode(0, Stop);
+      moveAngleMode(Stop);
       return;
     }
 
     if (abs(x_) < C::joystickThreshold && abs(y_) < C::joystickThreshold) {
-      moveAngleMode(0, Stop);
+      moveAngleMode(Stop);
       return;
     }
 
@@ -186,38 +196,48 @@ public:
 
     int32_t R = sqrt (fx*fx + fy*fy);
 
-    if (_lastSonarResult == SonarResult::IN_RANGE && _speedFactor > 3) {
-      // reduce speed
-      R = R * (_speedFactor-3) / 8;
-    } else {
-      R = R * _speedFactor / 8;
-    }
-
-    int16_t a = 23;
-
     AngleMode angleMode = Stop;
-    if (deg >= 360-a || deg <= a) {
-      angleMode = Right2;
-    } else if (deg > a && deg < a+45) {
-      angleMode = Right1;
-    } else if (deg >= 90-a && deg <= 90+a) {
+
+    // 0 degree is forward.  count clockwise.
+    deg = (deg + 270) % 360;
+    deg = 360 - deg;
+    //Serial.println(deg);
+
+    if (deg >= 360-5 || deg <= 5) {
       angleMode = Forward;
-    } else if (deg > 90+a && deg < 90+a+45) {
+
+    } else if (deg > 5 && deg < 80) {
+      angleMode = Right1;
+    } else if (deg < 360-5 && deg > 360-80) {
       angleMode = Left1;
-    } else if (deg >= 180-a && deg <= 180+a) {
+
+    } else if (deg >= 80 && deg <= 120) {
+      angleMode = Right2;
+    } else if (deg <= 360-80 && deg >= 360-120) {
       angleMode = Left2;
-    } else if (deg > 180+a && deg < 180+a+45) {
-      angleMode = Left3;
-    } else if (deg >= 270-a && deg <= 270+a) {
-      angleMode = Backward;
-    } else if (deg > 270+a && deg < 270+a+45) {
+
+    } else if (deg > 120 && deg < 160) {
       angleMode = Right3;
+    } else if (deg < 360-120 && deg > 360-160) {
+      angleMode = Left3;
+
+    } else {
+      angleMode = Backward;
     }
+
   
     if (_lastSonarResult == SonarResult::TOO_CLOSE && angleMode==Forward) {
       ;
     } else {
-      moveAngleMode(R, angleMode);
+
+      if (_lastSonarResult == SonarResult::IN_RANGE && _speedFactor > 3 && angleMode==Forward) {
+        // reduce speed
+        R = R * (_speedFactor-3) / 8;
+      } else {
+        R = R * _speedFactor / 8;
+      }
+
+      moveAngleMode(angleMode, R, deg);
     } 
     bool b = checkBlocked();
 
@@ -229,7 +249,7 @@ public:
   }
 
   void onSwitchCatMode() {
-    moveAngleMode(0, Stop);
+    moveAngleMode(Stop);
   }
 
   // isNewlyBlocked
@@ -241,7 +261,7 @@ public:
 
     if (_lastSonarResult == SonarResult::TOO_CLOSE) {
       if (_angleMode==Forward) {
-        moveAngleMode(0, Stop);
+        moveAngleMode(Stop);
       }
       Serial.println("remotewalker blocked");
     } 

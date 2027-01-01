@@ -68,11 +68,11 @@ public:
 
 
   void normalAction() {
-    if (_lastSonarResult==SonarResult::TOO_FAR)  {
-      action(ACTION_FORWARD, C::speed / 2);
-    } else {
+    //if (_lastSonarResult==SonarResult::TOO_FAR)  {
+    //  action(ACTION_FORWARD, C::speed / 2);
+    //} else {
       action(ACTION_FORWARD, C::speed);
-    }
+    //}
 
     return;
   }

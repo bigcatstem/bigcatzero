@@ -143,8 +143,7 @@ public:
     bool protection = (isOpposite(_targetLeftSpeed, _leftSpeed) ||
         isOpposite(_targetRightSpeed, _rightSpeed)) && (dl>255 || dr > 255);
 
-    if (protection) 
-    {
+    if (protection) {
       l = 0;
       r = 0;
       Serial.print("MotorSet6612T::move protection: ");
@@ -164,7 +163,7 @@ public:
     moveAnalogRight(r);
 
     if (protection) {
-      delay(1000);
+      delay(100);
     }
   }
 
